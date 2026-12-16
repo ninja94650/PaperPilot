@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   ArrowRight,
   Clock,
+  Download,
   FileEdit,
   FileText,
   FolderOpen,
@@ -13,20 +14,29 @@ import {
   Scissors,
   ShieldCheck,
   Stamp,
+  Trash2,
   Upload,
 } from 'lucide-react';
-import { LIBRARY_DOCUMENTS } from '../data/initialDocument';
-import type { NavRoute, RevisionEntry } from '../types/paperpilot';
+import type { ApiJobRecord } from '../lib/workspaceApi';
+import type { DocumentRecord, NavRoute, RevisionEntry } from '../types/paperpilot';
+import { exportPagesToPdf, imagesToPdf } from '../utils/pdfEngine';
 
 interface SecondaryViewsProps {
   route: Exclude<NavRoute, 'pdf-studio'>;
   documentName: string;
   pageCount: number;
   revisions: RevisionEntry[];
+  libraryDocs: DocumentRecord[];
+  recentJobs: ApiJobRecord[];
   theme: 'dark' | 'light';
+  storageMode: 'supabase' | 'browser-first-local';
   onToggleTheme: () => void;
   onNavigate: (route: NavRoute) => void;
   onOpenDocumentInStudio: (name: string, size: string) => void;
+  onDeleteDocument: (id: string) => void;
+  onSendDraftToPdfStudio: (title: string, bodyLines: string[]) => void;
+  onLogJob: (tool: string, label: string, pageCount: number) => void;
+  onClearLocalWorkspace: () => Promise<void>;
 }
 
 const TOOL_CARDS = [
@@ -50,6 +60,13 @@ const TOOL_CARDS = [
     category: 'Organize',
     route: 'pdf-studio' as NavRoute,
     icon: Scissors,
+  },
+  {
+    title: 'Images to PDF',
+    desc: 'Convert PNG and JPEG images into a print-ready A4 PDF locally.',
+    category: 'Studio',
+    route: 'picture-studio' as NavRoute,
+    icon: Images,
   },
   {
     title: 'Rotate Pages',
@@ -79,15 +96,77 @@ export function SecondaryViews({
   documentName,
   pageCount,
   revisions,
+  libraryDocs,
+  recentJobs,
   theme,
+  storageMode,
   onToggleTheme,
   onNavigate,
   onOpenDocumentInStudio,
+  onDeleteDocument,
+  onSendDraftToPdfStudio,
+  onLogJob,
+  onClearLocalWorkspace,
 }: SecondaryViewsProps) {
   const [toolFilter, setToolFilter] = useState<'All' | 'Organize' | 'Protect' | 'Studio'>('All');
+  const [draftTitle, setDraftTitle] = useState('Q1 Executive Memo');
   const [draftText, setDraftText] = useState(
-    'Q1 Executive Memo\n\nSummary\nPaperPilot runs document editing and PDF assembly locally inside the browser without uploading files to external servers.\n\nNext Milestones\n1. Finalize Q4 board financials and sign off.\n2. Archive approved PDF copies in local library.',
+    'PaperPilot runs document editing and PDF assembly locally inside the browser without uploading files to external servers.\n\nNext Milestones:\n1. Finalize Q4 board financials and sign off.\n2. Archive approved PDF copies in local library.',
   );
+  const [imageFiles, setImageFiles] = useState<File[]>([]);
+  const [imageStatus, setImageStatus] = useState<string>('');
+  const [isConverting, setIsConverting] = useState(false);
+
+  const handleImageSelection = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(e.target.files || []).filter(
+      (f) =>
+        f.type === 'image/png' ||
+        f.type === 'image/jpeg' ||
+        /\.(png|jpe?g)$/i.test(f.name),
+    );
+    if (selected.length) {
+      setImageFiles((prev) => [...prev, ...selected]);
+      setImageStatus('');
+    }
+    e.target.value = '';
+  };
+
+  const handleConvertImages = async () => {
+    if (!imageFiles.length) return;
+    setIsConverting(true);
+    setImageStatus('');
+    try {
+      const result = await imagesToPdf(imageFiles, 'paperpilot-images.pdf');
+      setImageStatus(`Exported ${result.filename} (${result.pageCount} page${result.pageCount === 1 ? '' : 's'}).`);
+      onLogJob('image-to-pdf', `Converted ${imageFiles.length} image(s) to PDF`, result.pageCount);
+    } catch (err) {
+      setImageStatus(err instanceof Error ? err.message : 'Unable to convert images.');
+    } finally {
+      setIsConverting(false);
+    }
+  };
+
+  const handleExportWordDraft = async () => {
+    const lines = draftText.split('\n').filter((l) => l.trim().length > 0);
+    await exportPagesToPdf(`${draftTitle.trim().replace(/[^a-zA-Z0-9_-]+/g, '_') || 'Draft'}.pdf`, [
+      {
+        id: `export-draft-${Date.now()}`,
+        title: draftTitle.trim() || 'Draft',
+        rot: 0,
+        watermark: false,
+        drawings: [],
+        blocks: [
+          { id: 'dh', kind: 'heading', text: draftTitle.trim() || 'Draft' },
+          ...lines.map((line, i) => ({
+            id: `dp-${i}`,
+            kind: 'paragraph' as const,
+            text: line.trim(),
+          })),
+        ],
+      },
+    ]);
+    onLogJob('word-to-pdf', `Exported draft "${draftTitle}" to PDF`, 1);
+  };
 
   if (route === 'dashboard') {
     return (
@@ -128,10 +207,10 @@ export function SecondaryViews({
               Library Documents
             </p>
             <p className="font-headline text-xl font-semibold text-light-on-surface dark:text-dark-on-surface mt-1 tabular-nums">
-              {LIBRARY_DOCUMENTS.length}
+              {libraryDocs.length}
             </p>
             <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
-              Stored locally
+              {storageMode === 'supabase' ? 'Supabase synced' : 'Local API synced'}
             </p>
           </div>
           <div className="rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low p-4">
@@ -161,7 +240,7 @@ export function SecondaryViews({
             </button>
           </div>
           <div className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
-            {LIBRARY_DOCUMENTS.slice(0, 4).map((doc) => (
+            {libraryDocs.slice(0, 4).map((doc) => (
               <div
                 key={doc.id}
                 className="px-4 py-3 flex items-center justify-between gap-4 hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container transition-colors"
@@ -265,23 +344,40 @@ export function SecondaryViews({
   if (route === 'word-studio') {
     return (
       <div className="flex-1 px-4 sm:px-6 py-6 max-w-5xl w-full mx-auto flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="ultron-title-glow font-headline text-xl font-semibold text-light-on-surface dark:text-dark-on-surface">
               Word Studio
             </h1>
             <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
-              Draft locally and send directly to PDF Studio when ready.
+              Draft locally and convert directly to PDF Studio or download as PDF.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('pdf-studio')}
-            className="px-4 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container text-xs font-medium cursor-pointer"
-          >
-            Open in PDF Studio
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleExportWordDraft}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium text-light-on-surface dark:text-dark-on-surface hover:border-light-primary dark:hover:border-dark-primary cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Export PDF</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onSendDraftToPdfStudio(draftTitle, draftText.split('\n'))}
+              className="px-4 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container text-xs font-medium cursor-pointer"
+            >
+              Open in PDF Studio
+            </button>
+          </div>
         </div>
+        <input
+          type="text"
+          value={draftTitle}
+          onChange={(e) => setDraftTitle(e.target.value)}
+          placeholder="Document title"
+          className="w-full rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low px-4 py-3 font-headline text-base font-semibold text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:border-light-primary dark:focus:border-dark-primary"
+        />
         <textarea
           value={draftText}
           onChange={(e) => setDraftText(e.target.value)}
@@ -292,22 +388,101 @@ export function SecondaryViews({
     );
   }
 
-  if (route === 'picture-studio' || route === 'presentation-studio') {
-    const isPicture = route === 'picture-studio';
+  if (route === 'picture-studio') {
+    return (
+      <div className="flex-1 px-4 sm:px-6 py-6 max-w-5xl w-full mx-auto flex flex-col gap-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="ultron-title-glow font-headline text-xl font-semibold text-light-on-surface dark:text-dark-on-surface">
+              Picture Studio
+            </h1>
+            <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
+              Convert PNG &amp; JPEG images into a single A4 PDF directly in your browser.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={!imageFiles.length || isConverting}
+            onClick={handleConvertImages}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container text-xs font-medium cursor-pointer disabled:opacity-50"
+          >
+            <Download className="w-4 h-4" />
+            <span>{isConverting ? 'Converting...' : 'Export Images to PDF'}</span>
+          </button>
+        </div>
+
+        <label className="rounded-xl border border-dashed border-light-outline dark:border-dark-outline bg-light-surface-container-lowest dark:bg-dark-surface-container-low p-8 flex flex-col items-center text-center gap-3 cursor-pointer hover:border-light-primary dark:hover:border-dark-primary transition-colors">
+          <div className="w-11 h-11 rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant text-light-primary dark:text-dark-primary flex items-center justify-center">
+            <Upload className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-sm font-medium text-light-on-surface dark:text-dark-on-surface">
+              Click to select PNG or JPEG images
+            </p>
+            <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
+              Each image becomes one centered A4 PDF page · No server upload
+            </p>
+          </div>
+          <input
+            type="file"
+            multiple
+            accept="image/png,image/jpeg,.png,.jpg,.jpeg"
+            onChange={handleImageSelection}
+            className="sr-only"
+          />
+        </label>
+
+        {imageStatus && (
+          <p className="font-mono text-xs text-light-success dark:text-dark-success">{imageStatus}</p>
+        )}
+
+        {imageFiles.length > 0 && (
+          <div className="rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+            {imageFiles.map((file, idx) => (
+              <div
+                key={`${file.name}-${idx}`}
+                className="px-4 py-3 flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <Images className="w-4 h-4 text-light-primary dark:text-dark-primary shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-light-on-surface dark:text-dark-on-surface truncate">
+                      {file.name}
+                    </p>
+                    <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                      Page {idx + 1} · {Math.max(1, Math.round(file.size / 1024))} KB
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setImageFiles((prev) => prev.filter((_, i) => i !== idx))}
+                  className="text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-error dark:hover:text-dark-error cursor-pointer"
+                  aria-label={`Remove ${file.name}`}
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (route === 'presentation-studio') {
     return (
       <div className="flex-1 px-4 sm:px-6 py-6 max-w-5xl w-full mx-auto flex flex-col gap-5">
         <div className="rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low p-8 flex flex-col items-center text-center gap-4">
           <div className="w-12 h-12 rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant text-light-primary dark:text-dark-primary flex items-center justify-center">
-            {isPicture ? <Images className="w-6 h-6" /> : <Presentation className="w-6 h-6" />}
+            <Presentation className="w-6 h-6" />
           </div>
           <div>
             <h1 className="ultron-title-glow font-headline text-xl font-semibold text-light-on-surface dark:text-dark-on-surface">
-              {isPicture ? 'Picture Studio' : 'Presentation Studio'}
+              Presentation Studio
             </h1>
             <p className="text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1 max-w-md">
-              {isPicture
-                ? 'Prepare images, covers, and scanned receipts for insertion into PDF Studio.'
-                : 'Organize slide decks locally and export print-ready handouts to PDF.'}
+              Organize slide decks locally and export print-ready handouts to PDF. Full PPTX conversion workers are planned on the 0.2 roadmap.
             </p>
           </div>
           <button
@@ -331,7 +506,7 @@ export function SecondaryViews({
             {route === 'my-files' ? 'My Files' : 'Recent Documents'}
           </h1>
           <p className="text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
-            Local workspace library · Click any file to open in PDF Studio.
+            Workspace library ({storageMode === 'supabase' ? 'Supabase' : 'Local API'}) · Click any file to open in PDF Studio.
           </p>
         </div>
         <div className="rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low overflow-x-auto">
@@ -347,7 +522,7 @@ export function SecondaryViews({
               </tr>
             </thead>
             <tbody className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant text-sm">
-              {LIBRARY_DOCUMENTS.map((doc) => (
+              {libraryDocs.map((doc) => (
                 <tr
                   key={doc.id}
                   className="hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container transition-colors"
@@ -373,16 +548,28 @@ export function SecondaryViews({
                     {doc.updatedAt}
                   </td>
                   <td className="py-3 px-4 text-right">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onOpenDocumentInStudio(doc.name, doc.size);
-                        onNavigate('pdf-studio');
-                      }}
-                      className="px-3 py-1 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium text-light-on-surface dark:text-dark-on-surface hover:border-light-primary dark:hover:border-dark-primary cursor-pointer"
-                    >
-                      Open
-                    </button>
+                    <div className="inline-flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onOpenDocumentInStudio(doc.name, doc.size);
+                          onNavigate('pdf-studio');
+                        }}
+                        className="px-3 py-1 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium text-light-on-surface dark:text-dark-on-surface hover:border-light-primary dark:hover:border-dark-primary cursor-pointer"
+                      >
+                        Open
+                      </button>
+                      {route === 'my-files' && !doc.id.startsWith('doc-') && (
+                        <button
+                          type="button"
+                          onClick={() => onDeleteDocument(doc.id)}
+                          aria-label={`Delete ${doc.name}`}
+                          className="p-1 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-error dark:hover:text-dark-error cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -401,9 +588,10 @@ export function SecondaryViews({
             Revision History
           </h1>
           <p className="font-mono text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
-            {documentName} · Local session snapshots
+            {documentName} · Local session snapshots &amp; processing jobs
           </p>
         </div>
+
         <div className="rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
           {revisions.map((rev) => (
             <div key={rev.id} className="p-4 flex items-center justify-between gap-4">
@@ -425,6 +613,33 @@ export function SecondaryViews({
             </div>
           ))}
         </div>
+
+        {recentJobs.length > 0 && (
+          <div className="rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low overflow-hidden">
+            <div className="px-4 py-3 border-b border-light-outline-variant dark:border-dark-outline-variant">
+              <h2 className="font-headline text-sm font-semibold text-light-on-surface dark:text-dark-on-surface">
+                Processing Jobs (/api/jobs)
+              </h2>
+            </div>
+            <div className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+              {recentJobs.slice(0, 8).map((job) => (
+                <div key={job.id} className="px-4 py-2.5 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-mono text-xs text-light-on-surface dark:text-dark-on-surface">
+                      {job.tool}
+                    </p>
+                    <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                      {new Date(job.created_at).toLocaleTimeString()}
+                    </p>
+                  </div>
+                  <span className="font-mono text-[11px] text-light-success dark:text-dark-success">
+                    {job.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -473,16 +688,37 @@ export function SecondaryViews({
               <ShieldCheck className="w-5 h-5 text-light-success dark:text-dark-success" />
               <div>
                 <p className="text-sm font-medium text-light-on-surface dark:text-dark-on-surface">
-                  Local-First Privacy Mode
+                  Storage &amp; Backend Mode
                 </p>
                 <p className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  PDF rendering, editing, and export run strictly inside your browser with pdf-lib.
+                  {storageMode === 'supabase'
+                    ? 'Connected to Supabase Auth, Postgres metadata, and private documents bucket.'
+                    : 'Running browser-first with IndexedDB autosave and Express /api/* metadata endpoints.'}
                 </p>
               </div>
             </div>
-            <span className="font-mono text-xs text-light-success dark:text-dark-success">
-              Active
+            <span className="font-mono text-xs text-light-success dark:text-dark-success shrink-0">
+              {storageMode === 'supabase' ? 'Supabase' : 'Local'}
             </span>
+          </div>
+          <div className="p-4 flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium text-light-on-surface dark:text-dark-on-surface">
+                Reset Local Workspace
+              </p>
+              <p className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Clears IndexedDB autosaved draft data and restores the sample Q4 report.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                onClearLocalWorkspace();
+              }}
+              className="px-3 py-1.5 rounded border border-light-error/40 text-xs font-medium text-light-error dark:text-dark-error hover:bg-light-error-container/40 dark:hover:bg-dark-error-container/40 cursor-pointer shrink-0"
+            >
+              Clear Draft
+            </button>
           </div>
         </div>
       </div>
@@ -501,6 +737,7 @@ export function SecondaryViews({
         </p>
         <p>Click directly on any heading, paragraph, or text box inside a page to edit it inline.</p>
         <p>Use the tabbed ribbon above the canvas to add annotations, freehand drawings, signatures, watermarks, or reorder pages.</p>
+        <p>Use Picture Studio to convert PNG or JPEG images into a multi-page A4 PDF, or Word Studio to draft text and export directly to PDF.</p>
         <p>Click Export PDF at any time to generate and download a real PDF file directly in your browser using pdf-lib.</p>
         <div className="pt-2">
           <button

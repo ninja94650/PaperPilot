@@ -4,6 +4,7 @@ import {
   ArrowUp,
   Check,
   CheckSquare,
+  Copy,
   Download,
   Eraser,
   FilePlus2,
@@ -50,6 +51,8 @@ interface PdfStudioProps {
   documentName: string;
   documentSize: string;
   pages: PdfPageItem[];
+  storageMode: 'supabase' | 'browser-first-local';
+  autosaveTimestamp: number | null;
   onDocumentMetaChange: (name: string, size: string) => void;
   onPagesChange: (nextPages: PdfPageItem[], note?: string) => void;
   onRecordRevision: (label: string, pageCount: number) => void;
@@ -67,6 +70,8 @@ export function PdfStudio({
   documentName,
   documentSize,
   pages,
+  storageMode,
+  autosaveTimestamp,
   onDocumentMetaChange,
   onPagesChange,
   onRecordRevision,
@@ -359,6 +364,28 @@ export function PdfStudio({
     });
     commitPages(next, 'Edited · Page inserted', `Inserted Page ${nextNum}`);
     setTimeout(() => scrollToPage(next.length - 1), 60);
+  };
+
+  const handleDuplicatePage = () => {
+    const source = clonePages(pages)[safeActiveIdx];
+    if (!source) return;
+    const copy: PdfPageItem = {
+      ...source,
+      id: `page-dup-${Date.now()}`,
+      title: `${source.title} (Copy)`,
+      blocks: source.blocks.map((b, i) => ({
+        ...b,
+        id: `${b.id}-dup-${Date.now()}-${i}`,
+      })),
+      drawings: source.drawings.map((d, i) => ({
+        ...d,
+        id: `${d.id}-dup-${Date.now()}-${i}`,
+      })),
+    };
+    const next = clonePages(pages);
+    next.splice(safeActiveIdx + 1, 0, copy);
+    commitPages(next, 'Edited · Page duplicated', `Duplicated Page ${safeActiveIdx + 1}`);
+    setTimeout(() => scrollToPage(safeActiveIdx + 1), 60);
   };
 
   const handleMovePage = (dir: -1 | 1) => {
@@ -829,6 +856,14 @@ export function PdfStudio({
               >
                 <FilePlus2 className="w-3.5 h-3.5" />
                 <span>Insert page</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDuplicatePage}
+                className={ribbonToolBtnClass(false)}
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>Duplicate</span>
               </button>
               <button
                 type="button"
@@ -1350,9 +1385,19 @@ export function PdfStudio({
                 Cloud Metadata
               </span>
               <span className="font-mono text-[11px] text-light-on-surface dark:text-dark-on-surface">
-                Browser Local
+                {storageMode === 'supabase' ? 'Supabase Private' : 'IndexedDB Local'}
               </span>
             </div>
+            {autosaveTimestamp && (
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Autosave
+                </span>
+                <span className="font-mono text-[11px] text-light-success dark:text-dark-success">
+                  Synced locally
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Clear Drawings helper when strokes exist */}

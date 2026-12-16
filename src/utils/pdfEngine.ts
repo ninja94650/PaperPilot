@@ -341,7 +341,7 @@ export async function exportPagesToPdf(
     );
   });
 
-  const pdfBytes = await pdfDoc.save();
+  const pdfBytes = await pdfDoc.save({ useObjectStreams: true });
   triggerDownload(pdfBytes, filename);
 }
 
@@ -355,6 +355,199 @@ export async function exportSinglePageToPdf(
     flattenAnnotations: true,
     preserveBookmarks: false,
   });
+}
+
+export type PdfResult = { bytes: Uint8Array; filename: string; pageCount?: number };
+
+function outputName(source: string, suffix: string) {
+  const stem = source.replace(/\.pdf$/i, '').replace(/[^a-z0-9-_]/gi, '-') || 'document';
+  return `${stem}-${suffix}.pdf`;
+}
+
+export function parsePageRange(range: string, total: number): number[] {
+  if (!range || range.trim().toLowerCase() === 'all') {
+    return Array.from({ length: total }, (_, i) => i);
+  }
+  const pages = new Set<number>();
+  for (const part of range.split(',')) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const match = trimmed.match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+    if (!match) {
+      throw new Error(`Invalid page range: '${trimmed}'. Use format: 1, 3-5, 8`);
+    }
+    const start = Number(match[1]);
+    const end = Number(match[2] || match[1]);
+    if (start < 1 || end < start || end > total) {
+      throw new Error(`Page range must be between 1 and ${total}.`);
+    }
+    for (let p = start; p <= end; p += 1) pages.add(p - 1);
+  }
+  const result = Array.from(pages).sort((a, b) => a - b);
+  if (!result.length) throw new Error('Enter at least one valid page number.');
+  return result;
+}
+
+export async function getPdfInfo(file: File): Promise<{
+  pageCount: number;
+  pages: { width: number; height: number; rotation: number }[];
+}> {
+  const source = await PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: true });
+  return {
+    pageCount: source.getPageCount(),
+    pages: source.getPages().map((p) => {
+      const size = p.getSize();
+      return {
+        width: Math.round(size.width),
+        height: Math.round(size.height),
+        rotation: p.getRotation().angle,
+      };
+    }),
+  };
+}
+
+export async function mergePdfs(
+  files: { file: File; pageRange?: string; rotation?: number }[] | File[],
+): Promise<PdfResult> {
+  const normalized: { file: File; pageRange?: string; rotation?: number }[] = files.map((item) =>
+    item instanceof File ? { file: item } : item,
+  );
+  const pdfItems = normalized.filter(
+    (item) => item.file.type === 'application/pdf' || item.file.name.toLowerCase().endsWith('.pdf'),
+  );
+  if (pdfItems.length < 2) throw new Error('Select at least two PDF files to merge.');
+
+  const merged = await PDFDocument.create();
+  for (const item of pdfItems) {
+    const source = await PDFDocument.load(await item.file.arrayBuffer());
+    const totalPages = source.getPageCount();
+    const indices = item.pageRange
+      ? parsePageRange(item.pageRange, totalPages)
+      : source.getPageIndices();
+    const copied = await merged.copyPages(source, indices);
+    copied.forEach((page) => {
+      if (item.rotation) {
+        page.setRotation(degrees((page.getRotation().angle + item.rotation) % 360));
+      }
+      merged.addPage(page);
+    });
+  }
+  return {
+    bytes: await merged.save({ useObjectStreams: true }),
+    filename: 'paperpilot-merged.pdf',
+    pageCount: merged.getPageCount(),
+  };
+}
+
+export async function extractPagesFromPdf(file: File, range: string): Promise<PdfResult> {
+  const source = await PDFDocument.load(await file.arrayBuffer());
+  const selected = parsePageRange(range, source.getPageCount());
+  const output = await PDFDocument.create();
+  const copied = await output.copyPages(source, selected);
+  copied.forEach((page) => output.addPage(page));
+  return {
+    bytes: await output.save({ useObjectStreams: true }),
+    filename: outputName(file.name, 'pages'),
+    pageCount: output.getPageCount(),
+  };
+}
+
+export async function rotatePagesInPdf(
+  file: File,
+  pageIndices?: number[],
+  angleDegrees = 90,
+): Promise<PdfResult> {
+  const doc = await PDFDocument.load(await file.arrayBuffer());
+  const pages = doc.getPages();
+  const targets = pageIndices && pageIndices.length > 0 ? pageIndices : pages.map((_, i) => i);
+  targets.forEach((idx) => {
+    if (pages[idx]) {
+      pages[idx].setRotation(degrees((pages[idx].getRotation().angle + angleDegrees) % 360));
+    }
+  });
+  return {
+    bytes: await doc.save({ useObjectStreams: true }),
+    filename: outputName(file.name, 'rotated'),
+    pageCount: doc.getPageCount(),
+  };
+}
+
+export async function deletePagesFromPdf(
+  file: File,
+  pageIndicesToDelete: number[],
+): Promise<PdfResult> {
+  const source = await PDFDocument.load(await file.arrayBuffer());
+  const total = source.getPageCount();
+  const toDelete = new Set(pageIndicesToDelete);
+  if (toDelete.size >= total) {
+    throw new Error('Cannot delete all pages. The document must have at least one page.');
+  }
+  const toKeep: number[] = [];
+  for (let i = 0; i < total; i += 1) {
+    if (!toDelete.has(i)) toKeep.push(i);
+  }
+  const output = await PDFDocument.create();
+  const copied = await output.copyPages(source, toKeep);
+  copied.forEach((p) => output.addPage(p));
+  return {
+    bytes: await output.save({ useObjectStreams: true }),
+    filename: outputName(file.name, 'modified'),
+    pageCount: output.getPageCount(),
+  };
+}
+
+export async function reorderPagesInPdf(file: File, newPageOrder: number[]): Promise<PdfResult> {
+  const source = await PDFDocument.load(await file.arrayBuffer());
+  if (newPageOrder.length !== source.getPageCount()) {
+    throw new Error('New page order length must match total pages.');
+  }
+  const output = await PDFDocument.create();
+  const copied = await output.copyPages(source, newPageOrder);
+  copied.forEach((p) => output.addPage(p));
+  return {
+    bytes: await output.save({ useObjectStreams: true }),
+    filename: outputName(file.name, 'reordered'),
+    pageCount: output.getPageCount(),
+  };
+}
+
+export async function duplicatePageInPdf(file: File, pageIndex: number): Promise<PdfResult> {
+  const source = await PDFDocument.load(await file.arrayBuffer());
+  const total = source.getPageCount();
+  if (pageIndex < 0 || pageIndex >= total) throw new Error('Invalid page index');
+  const order: number[] = [];
+  for (let i = 0; i < total; i += 1) {
+    order.push(i);
+    if (i === pageIndex) order.push(i);
+  }
+  const output = await PDFDocument.create();
+  const copied = await output.copyPages(source, order);
+  copied.forEach((p) => output.addPage(p));
+  return {
+    bytes: await output.save({ useObjectStreams: true }),
+    filename: outputName(file.name, 'page-duplicated'),
+    pageCount: output.getPageCount(),
+  };
+}
+
+export async function splitPdfIntoPages(file: File): Promise<PdfResult[]> {
+  const source = await PDFDocument.load(await file.arrayBuffer());
+  const count = source.getPageCount();
+  if (count < 2) {
+    throw new Error('This PDF has only one page, so it cannot be split into multiple files.');
+  }
+  const results: PdfResult[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const output = await PDFDocument.create();
+    const [page] = await output.copyPages(source, [index]);
+    output.addPage(page);
+    results.push({
+      bytes: await output.save({ useObjectStreams: true }),
+      filename: outputName(file.name, `page-${index + 1}`),
+      pageCount: 1,
+    });
+  }
+  return results;
 }
 
 export async function readUploadedPdfInfo(file: File): Promise<{
@@ -396,4 +589,49 @@ export async function readUploadedPdfInfo(file: File): Promise<{
   }));
 
   return { pageCount, kb, pages };
+}
+
+export async function imagesToPdf(
+  files: File[],
+  outputFilename = 'paperpilot-images.pdf',
+): Promise<{ pageCount: number; filename: string }> {
+  if (!files.length) {
+    throw new Error('Select at least one PNG or JPEG image.');
+  }
+
+  const pdfDoc = await PDFDocument.create();
+  pdfDoc.setCreator('PaperPilot Picture Studio (pdf-lib)');
+
+  const a4Width = 595.28;
+  const a4Height = 841.89;
+  const margin = 36;
+
+  for (const file of files) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const lower = file.name.toLowerCase();
+    const isPng = file.type === 'image/png' || lower.endsWith('.png');
+    const embedded = isPng ? await pdfDoc.embedPng(bytes) : await pdfDoc.embedJpg(bytes);
+
+    const maxW = a4Width - margin * 2;
+    const maxH = a4Height - margin * 2;
+    const scale = Math.min(maxW / embedded.width, maxH / embedded.height, 1);
+    const drawW = embedded.width * scale;
+    const drawH = embedded.height * scale;
+
+    const page = pdfDoc.addPage([a4Width, a4Height]);
+    page.drawImage(embedded, {
+      x: (a4Width - drawW) / 2,
+      y: (a4Height - drawH) / 2,
+      width: drawW,
+      height: drawH,
+    });
+  }
+
+  const pdfBytes = await pdfDoc.save({ useObjectStreams: true });
+  const finalName = outputFilename.toLowerCase().endsWith('.pdf')
+    ? outputFilename
+    : `${outputFilename}.pdf`;
+  triggerDownload(pdfBytes, finalName);
+
+  return { pageCount: pdfDoc.getPageCount(), filename: finalName };
 }
