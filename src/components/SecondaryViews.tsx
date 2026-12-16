@@ -469,115 +469,55 @@ export function SecondaryViews({
 
     if (route === 'picture-studio') {
     return (
-      <div className="flex-1 px-4 sm:px-6 py-6 max-w-5xl w-full mx-auto flex flex-col gap-5">
+      <div className="flex-1 px-4 sm:px-6 py-6 max-w-[1500px] w-full mx-auto flex flex-col gap-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="ultron-title-glow font-headline text-xl font-semibold text-light-on-surface dark:text-dark-on-surface">
-              Picture Studio
-            </h1>
-            <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
-              Convert PNG &amp; JPEG images into a single A4 PDF directly in your browser.
-            </p>
+          <div><h1 className="ultron-title-glow font-headline text-xl font-semibold text-light-on-surface dark:text-dark-on-surface">Picture Studio</h1><p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">PNG · JPEG · WebP to print-ready A4 PDF · local processing</p></div>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setImageFiles([])} disabled={!imageFiles.length || isConverting} className="px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer disabled:opacity-40">Clear queue</button>
+            <button type="button" disabled={!imageFiles.length || isConverting} onClick={handleConvertImages} className="inline-flex items-center gap-2 px-4 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container text-xs font-medium cursor-pointer disabled:opacity-50"><Download className="w-4 h-4" /><span>{isConverting ? 'Converting...' : 'Export ' + imageFiles.length + ' image(s) to PDF'}</span></button>
           </div>
-          <button
-            type="button"
-            disabled={!imageFiles.length || isConverting}
-            onClick={handleConvertImages}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container text-xs font-medium cursor-pointer disabled:opacity-50"
-          >
-            <Download className="w-4 h-4" />
-            <span>{isConverting ? 'Converting...' : 'Export Images to PDF'}</span>
-          </button>
         </div>
-
         <label className="rounded-xl border border-dashed border-light-outline dark:border-dark-outline bg-light-surface-container-lowest dark:bg-dark-surface-container-low p-8 flex flex-col items-center text-center gap-3 cursor-pointer hover:border-light-primary dark:hover:border-dark-primary transition-colors">
-          <div className="w-11 h-11 rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant text-light-primary dark:text-dark-primary flex items-center justify-center">
-            <Upload className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-sm font-medium text-light-on-surface dark:text-dark-on-surface">
-              Click to select PNG or JPEG images
-            </p>
-            <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
-              Each image becomes one centered A4 PDF page · No server upload
-            </p>
-          </div>
-          <input
-            type="file"
-            multiple
-            accept="image/png,image/jpeg,.png,.jpg,.jpeg"
-            onChange={handleImageSelection}
-            className="sr-only"
-          />
+          <div className="w-11 h-11 rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant text-light-primary dark:text-dark-primary flex items-center justify-center"><Upload className="w-5 h-5" /></div>
+          <div><p className="text-sm font-medium text-light-on-surface dark:text-dark-on-surface">Add images to your conversion queue</p><p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">Each image becomes one centered A4 page · 20 MB maximum per image · no upload</p></div>
+          <input type="file" multiple accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" onChange={handleImageSelection} className="sr-only" />
         </label>
-
-        {imageStatus && (
-          <p className="font-mono text-xs text-light-success dark:text-dark-success">{imageStatus}</p>
-        )}
-
-        {imageFiles.length > 0 && (
-          <div className="rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
-            {imageFiles.map((file, idx) => (
-              <div
-                key={`${file.name}-${idx}`}
-                className="px-4 py-3 flex items-center justify-between gap-3"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <Images className="w-4 h-4 text-light-primary dark:text-dark-primary shrink-0" />
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-light-on-surface dark:text-dark-on-surface truncate">
-                      {file.name}
-                    </p>
-                    <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                      Page {idx + 1} · {Math.max(1, Math.round(file.size / 1024))} KB
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setImageFiles((prev) => prev.filter((_, i) => i !== idx))}
-                  className="text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-error dark:hover:text-dark-error cursor-pointer"
-                  aria-label={`Remove ${file.name}`}
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
+        {imageStatus && <p role="status" className="font-mono text-xs text-light-success dark:text-dark-success">{imageStatus}</p>}
+        {imageFiles.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+            {imageFiles.map((asset, index) => (
+              <article key={asset.id} className="rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low p-3 flex gap-3 min-w-0">
+                <img src={asset.previewUrl} alt={asset.file.name} className="w-24 h-24 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant object-contain bg-white shrink-0" />
+                <div className="min-w-0 flex-1"><p className="text-sm font-medium text-light-on-surface dark:text-dark-on-surface truncate">{asset.file.name}</p><p className="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">Page {index + 1} · {(asset.file.size / 1024).toFixed(0)} KB</p><button type="button" onClick={() => setImageFiles((prev) => prev.filter((item) => item.id !== asset.id))} className="mt-3 text-xs text-light-error dark:text-dark-error cursor-pointer">Remove</button></div>
+              </article>
             ))}
           </div>
-        )}
+        ) : <p className="text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-center py-8">Your image queue is empty. Select or drop images above to get started.</p>}
       </div>
     );
   }
 
-  if (route === 'presentation-studio') {
+    if (route === 'presentation-studio') {
     return (
-      <div className="flex-1 px-4 sm:px-6 py-6 max-w-5xl w-full mx-auto flex flex-col gap-5">
-        <div className="rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low p-8 flex flex-col items-center text-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant text-light-primary dark:text-dark-primary flex items-center justify-center">
-            <Presentation className="w-6 h-6" />
-          </div>
-          <div>
-            <h1 className="ultron-title-glow font-headline text-xl font-semibold text-light-on-surface dark:text-dark-on-surface">
-              Presentation Studio
-            </h1>
-            <p className="text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1 max-w-md">
-              Organize slide decks locally and export print-ready handouts to PDF. Full PPTX conversion workers are planned on the 0.2 roadmap.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('pdf-studio')}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container text-xs font-medium cursor-pointer"
-          >
-            <Upload className="w-4 h-4" />
-            <span>Launch PDF Studio</span>
-          </button>
+      <div className="flex-1 px-4 sm:px-6 py-6 max-w-[1500px] w-full mx-auto flex flex-col gap-5">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="ultron-title-glow font-headline text-xl font-semibold text-light-on-surface dark:text-dark-on-surface">Presentation Studio</h1><p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">Local slide builder · autosaved in this browser</p></div>
+          <div className="flex flex-wrap gap-2"><button type="button" onClick={addSlide} className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer"><Plus className="w-4 h-4" /> Add slide</button><button type="button" onClick={exportPresentationPdf} disabled={!slides.length} className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer disabled:opacity-50"><Download className="w-4 h-4" /> Export PDF handout</button><button type="button" onClick={sendSlidesToPdfStudio} disabled={!slides.length} className="px-4 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container text-xs font-medium cursor-pointer disabled:opacity-50">Open in PDF Studio</button></div>
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-4 min-h-[620px]">
+          <aside className="rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low p-3 flex flex-col gap-2"><div className="flex items-center justify-between px-1 pb-1"><span className="font-mono text-[10px] uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Slides · {slides.length}</span><button type="button" onClick={addSlide} aria-label="Add slide" className="p-1.5 rounded hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high"><Plus className="w-4 h-4" /></button></div>
+            {slides.map((slide, index) => <div key={slide.id} className={'rounded-lg border p-2 flex items-center gap-2 ' + (slide.id === activeSlide?.id ? 'border-light-primary dark:border-dark-primary bg-light-surface-container-low dark:bg-dark-surface-container-high' : 'border-light-outline-variant dark:border-dark-outline-variant')}><button type="button" onClick={() => setActiveSlideId(slide.id)} className="flex-1 min-w-0 text-left"><span className="block font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">SLIDE {index + 1}</span><span className="block text-xs font-medium text-light-on-surface dark:text-dark-on-surface truncate">{slide.title || 'Untitled slide'}</span></button><div className="flex flex-col"><button type="button" disabled={index === 0} onClick={() => moveSlide(index, -1)} aria-label={'Move slide ' + (index + 1) + ' up'} className="p-0.5 disabled:opacity-25"><ChevronUp className="w-3.5 h-3.5" /></button><button type="button" disabled={index === slides.length - 1} onClick={() => moveSlide(index, 1)} aria-label={'Move slide ' + (index + 1) + ' down'} className="p-0.5 disabled:opacity-25"><ChevronDown className="w-3.5 h-3.5" /></button></div><button type="button" disabled={slides.length === 1} onClick={() => { const next = slides.filter((item) => item.id !== slide.id); setSlides(next); if (activeSlideId === slide.id) setActiveSlideId(next[Math.max(0, index - 1)].id); }} aria-label={'Delete slide ' + (index + 1)} className="p-1 text-light-on-surface-variant hover:text-light-error disabled:opacity-25"><Trash2 className="w-3.5 h-3.5" /></button></div>)}
+          </aside>
+          <section className="rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low p-4 sm:p-6 flex flex-col gap-4">
+            {activeSlide ? <><div className="flex items-center justify-between gap-2"><span className="font-mono text-[10px] uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Slide editor</span><span role="status" className="font-mono text-[10px] text-light-success dark:text-dark-success">{slideStatus || 'Autosaved locally'}</span></div>
+              <div className="aspect-video max-h-[520px] w-full mx-auto rounded-xl border border-light-outline-variant bg-white text-slate-900 shadow-inner p-6 sm:p-10 flex flex-col justify-center gap-5"><input value={activeSlide.title} onChange={(event) => updateActiveSlide({ title: event.target.value })} placeholder="Slide title" className="w-full bg-transparent text-2xl sm:text-4xl font-bold text-slate-900 border-b border-slate-200 pb-3 focus:outline-none focus:border-blue-500" /><textarea value={activeSlide.body} onChange={(event) => updateActiveSlide({ body: event.target.value })} rows={6} placeholder="Add slide content. Use a new line for each bullet." className="w-full resize-none bg-transparent text-sm sm:text-lg text-slate-700 leading-relaxed focus:outline-none" /></div>
+              <p className="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Current scope: slide drafting, reorder, local autosave, and PDF handouts. Native PPTX import/export and slide-master fidelity are not yet implemented.</p></> : <p className="text-sm text-light-on-surface-variant">Add a slide to begin.</p>}
+          </section>
         </div>
       </div>
     );
   }
 
-  if (route === 'my-files' || route === 'recent-documents') {
+    if (route === 'my-files' || route === 'recent-documents') {
     return (
       <div className="flex-1 px-4 sm:px-6 py-6 max-w-7xl w-full mx-auto flex flex-col gap-5">
         <div>
