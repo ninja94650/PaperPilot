@@ -119,7 +119,7 @@ const TOOL_CARDS = [
   },
   {
     title: 'Presentation Studio',
-    desc: 'Create text-first slides, reorder locally, and export editable PPTX or PDF handouts.',
+    desc: 'Import PPTX slide text, create and reorder text-first slides, and export editable PPTX or PDF handouts.',
     category: 'Studio',
     route: 'presentation-studio' as NavRoute,
     icon: Presentation,
