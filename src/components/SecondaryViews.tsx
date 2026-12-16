@@ -90,11 +90,25 @@ const TOOL_CARDS = [
     icon: Scissors,
   },
   {
-    title: 'Images to PDF',
-    desc: 'Convert PNG and JPEG images into a print-ready A4 PDF locally.',
+    title: 'Picture Studio',
+    desc: 'Preview, queue, reorder, and convert PNG, JPEG, or WebP images to PDF.',
     category: 'Studio',
     route: 'picture-studio' as NavRoute,
     icon: Images,
+  },
+  {
+    title: 'Word Studio',
+    desc: 'Write with Markdown shortcuts, live preview, local drafts, and PDF/HTML export.',
+    category: 'Studio',
+    route: 'word-studio' as NavRoute,
+    icon: FileText,
+  },
+  {
+    title: 'Presentation Studio',
+    desc: 'Create slides, reorder them, save locally, and export PDF handouts.',
+    category: 'Studio',
+    route: 'presentation-studio' as NavRoute,
+    icon: Presentation,
   },
   {
     title: 'Rotate Pages',
@@ -111,8 +125,8 @@ const TOOL_CARDS = [
     icon: Stamp,
   },
   {
-    title: 'Password Protection',
-    desc: 'Lock sensitive sessions with client-side protection flags.',
+    title: 'Password Protection (Unavailable)',
+    desc: 'Real PDF encryption is not yet supported by the current browser export engine.',
     category: 'Protect',
     route: 'pdf-studio' as NavRoute,
     icon: Lock,
@@ -164,7 +178,7 @@ export function SecondaryViews({
     const handleImageSelection = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = Array.from(e.target.files || []);
     e.target.value = '';
-    const accepted = selected.filter((file) => file.type.startsWith('image/') && /\.(png|jpe?g|webp)$/i.test(file.name));
+    const accepted = selected.filter((file) => /\.(png|jpe?g|webp)$/i.test(file.name) && (!file.type || file.type.startsWith('image/')));
     const rejected = selected.length - accepted.length;
     const oversized = accepted.filter((file) => file.size > 20 * 1024 * 1024);
     const ready = accepted.filter((file) => file.size <= 20 * 1024 * 1024);
@@ -371,7 +385,7 @@ export function SecondaryViews({
               {route === 'pdf-tools' ? 'PDF Tools' : 'All Tools'}
             </h1>
             <p className="text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
-              Every tool runs directly inside your browser via pdf-lib.
+              Browser-based document workspaces with local-first editing and export.
             </p>
           </div>
           <div className="flex items-center gap-1 p-1 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
