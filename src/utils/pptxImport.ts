@@ -8,6 +8,7 @@ const MAX_SLIDES = 200;
 export interface ImportedSlide { title: string; body: string; }
 
 function parseXml(xml: string, label: string): Document {
+  if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Error('The PPTX ' + label + ' XML contains unsupported document declarations.');
   const parsed = new DOMParser().parseFromString(xml, 'application/xml');
   if (parsed.querySelector('parsererror')) throw new Error('The PPTX ' + label + ' XML could not be read.');
   return parsed;
@@ -37,6 +38,7 @@ export async function importPptxAsText(file: File): Promise<{ title: string; sli
   if (slideIds.length > MAX_SLIDES) throw new Error('This import supports up to ' + MAX_SLIDES + ' slides at a time.');
   const relAttr = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   const slides: ImportedSlide[] = [];
+  let extractedTextCount = 0;
   for (const [index, slideId] of slideIds.entries()) {
     const relId = slideId.getAttributeNS(relAttr, 'id');
     const target = relId ? relationships.get(relId) : undefined;
@@ -49,6 +51,7 @@ export async function importPptxAsText(file: File): Promise<{ title: string; sli
       for (const paragraph of paragraphs) {
         const text = Array.from(paragraph.getElementsByTagNameNS(DRAWING_NS, 't')).map((node) => node.textContent ?? '').join('').trim();
         if (!text) continue;
+        extractedTextCount += 1;
         const placeholder = shape.getElementsByTagNameNS(PRESENTATION_NS, 'ph')[0];
         const isTitle = placeholder?.getAttribute('type') === 'title' || placeholder?.getAttribute('type') === 'ctrTitle';
         textBlocks.push({ text, title: Boolean(isTitle) });
@@ -60,6 +63,6 @@ export async function importPptxAsText(file: File): Promise<{ title: string; sli
     const body = textBlocks.filter((_, blockIndex) => blockIndex !== (titleIndex >= 0 ? titleIndex : 0)).map((block) => block.text).join('\n');
     slides.push({ title, body });
   }
-  if (!slides.some((slide) => slide.title.trim() || slide.body.trim())) throw new Error('No editable slide text was found in this PPTX.');
+  if (extractedTextCount === 0) throw new Error('No editable slide text was found in this PPTX.');
   return { title: file.name.replace(/\.pptx$/i, '') || 'Imported presentation', slides };
 }
