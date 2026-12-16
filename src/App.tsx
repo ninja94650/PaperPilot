@@ -381,6 +381,27 @@ export default function App() {
     setActiveRoute('pdf-studio');
   };
 
+  const handleSendSlidesToPdfStudio = (slides: { title: string; body: string }[]) => {
+    const timestamp = Date.now();
+    const nextPages: PdfPageItem[] = slides.map((slide, index) => ({
+      id: 'presentation-page-' + timestamp + '-' + index,
+      title: slide.title.trim() || 'Slide ' + (index + 1),
+      rot: 0, watermark: false, drawings: [],
+      blocks: [
+        { id: 'presentation-heading-' + timestamp + '-' + index, kind: 'heading', text: slide.title.trim() || 'Slide ' + (index + 1) },
+        ...slide.body.split('\n').filter((line) => line.trim()).map((line, lineIndex) => ({
+          id: 'presentation-line-' + timestamp + '-' + index + '-' + lineIndex,
+          kind: 'paragraph' as const, text: line.trim(),
+        })),
+      ],
+    }));
+    setDocumentName('PaperPilot_Presentation.pdf');
+    setDocumentSize(Math.max(1, nextPages.length * 12) + ' KB');
+    setPages(nextPages);
+    handleRecordRevision('Transferred ' + nextPages.length + ' presentation slide(s) to PDF Studio', nextPages.length, 'presentation-to-pdf');
+    setActiveRoute('pdf-studio');
+  };
+
   const handleClearLocalWorkspace = async () => {
     await clearAutosaveSession();
     setDocumentName(INITIAL_DOCUMENT_NAME);
@@ -464,6 +485,7 @@ export default function App() {
               onOpenDocumentInStudio={handleOpenDocumentInStudio}
               onDeleteDocument={handleDeleteDocument}
               onSendDraftToPdfStudio={handleSendDraftToPdfStudio}
+              onSendSlidesToPdfStudio={handleSendSlidesToPdfStudio}
               onLogJob={(tool, label, count) => handleRecordRevision(label, count, tool)}
               onClearLocalWorkspace={handleClearLocalWorkspace}
             />
