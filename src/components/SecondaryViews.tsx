@@ -37,6 +37,16 @@ import { exportPresentationAsPptx } from '../utils/pptxExport';
 interface PictureAsset { id: string; file: File; previewUrl: string; }
 interface StudioSlide { id: string; title: string; body: string; }
 
+function renderWordInline(value: string): React.ReactNode[] {
+  const tokens = value.split(/(\\*\\*[^*]+\\*\\*|__[^_]+__|\\*[^*]+\\*|_[^_]+_|`[^`]+`)/g);
+  return tokens.map((token, index) => {
+    if ((token.startsWith('**') && token.endsWith('**')) || (token.startsWith('__') && token.endsWith('__'))) return <strong key={index}>{token.slice(2, -2)}</strong>;
+    if ((token.startsWith('*') && token.endsWith('*')) || (token.startsWith('_') && token.endsWith('_'))) return <em key={index}>{token.slice(1, -1)}</em>;
+    if (token.startsWith('`') && token.endsWith('`')) return <code key={index} className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[0.9em]">{token.slice(1, -1)}</code>;
+    return <React.Fragment key={index}>{token}</React.Fragment>;
+  });
+}
+
 function readLocalText(key: string, fallback: string): string {
   try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; }
 }
@@ -503,11 +513,11 @@ export function SecondaryViews({
             <div className="flex flex-col gap-2"><label className="font-mono text-[10px] uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Live document preview</label>
               <article className="min-h-[480px] rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-white text-slate-900 p-6 sm:p-8 shadow-inner overflow-auto"><h1 className="text-2xl font-bold mb-5">{draftTitle || 'Untitled document'}</h1>
                 {draftText.split('\n').map((line, index) => {
-                  if (line.startsWith('## ')) return <h2 key={index} className="text-lg font-semibold mt-4 mb-2">{line.slice(3)}</h2>;
-                  if (line.startsWith('# ')) return <h2 key={index} className="text-xl font-bold mt-4 mb-2">{line.slice(2)}</h2>;
-                  if (line.startsWith('- ')) return <p key={index} className="ml-5">• {line.slice(2)}</p>;
-                  if (/^\d+\.\s/.test(line)) return <p key={index} className="ml-5">{line}</p>;
-                  return <p key={index} className="min-h-6 mb-2 whitespace-pre-wrap">{line.replace(/\*\*/g, '').replace(/\*/g, '')}</p>;
+                  if (line.startsWith('## ')) return <h2 key={index} className="text-lg font-semibold mt-4 mb-2">{renderWordInline(line.slice(3))}</h2>;
+                  if (line.startsWith('# ')) return <h2 key={index} className="text-xl font-bold mt-4 mb-2">{renderWordInline(line.slice(2))}</h2>;
+                  if (line.startsWith('- ')) return <p key={index} className="ml-5">• {renderWordInline(line.slice(2))}</p>;
+                  if (/^\d+\.\s/.test(line)) return <p key={index} className="ml-5">{renderWordInline(line)}</p>;
+                  return <p key={index} className="min-h-6 mb-2 whitespace-pre-wrap">{renderWordInline(line)}</p>;
                 })}
               </article>
             </div>
