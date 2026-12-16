@@ -217,7 +217,7 @@ export function SecondaryViews({
   const handleExportWordDocx = () => {
     try {
       exportWordDraftAsDocx(draftTitle, draftText);
-      setWordStatus('Downloaded editable Word document (.docx). Text and basic headings/lists are included; advanced Word layout and media are not yet supported.');
+      setWordStatus('Downloaded editable Word document (.docx). Text, headings, lists, bold, italic, and inline code are included; advanced Word layout and media are not yet supported.');
       onLogJob('word-export-docx', 'Exported Word Studio draft as DOCX', 1);
     } catch (error) {
       setWordStatus(error instanceof Error ? error.message : 'Unable to create DOCX file.');
