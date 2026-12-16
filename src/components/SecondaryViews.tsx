@@ -30,6 +30,8 @@ import { useAuth } from '../context/AuthContext';
 import type { ApiJobRecord } from '../lib/workspaceApi';
 import type { DocumentRecord, NavRoute, RevisionEntry } from '../types/paperpilot';
 import { exportPagesToPdf, imagesToPdf } from '../utils/pdfEngine';
+import { exportWordDraftAsDocx } from '../utils/docxExport';
+import { exportPresentationAsPptx } from '../utils/pptxExport';
 
 interface PictureAsset { id: string; file: File; previewUrl: string; }
 interface StudioSlide { id: string; title: string; body: string; }
@@ -211,6 +213,15 @@ export function SecondaryViews({
     onLogJob('word-to-pdf', 'Exported draft ' + draftTitle + ' to PDF', 1);
   };
 
+  const handleExportWordDocx = () => {
+    try {
+      exportWordDraftAsDocx(draftTitle, draftText);
+      onLogJob('word-export-docx', 'Exported Word Studio draft as DOCX', 1);
+    } catch (error) {
+      setSlideStatus(error instanceof Error ? error.message : 'Unable to create DOCX file.');
+    }
+  };
+
   const insertWordFormatting = (prefix: string, suffix = prefix) => {
     const field = wordTextAreaRef.current;
     if (!field) return;
@@ -256,6 +267,16 @@ export function SecondaryViews({
     onLogJob('presentation-to-pdf', 'Exported ' + presentationPages.length + '-slide PDF handout', presentationPages.length);
   };
   const sendSlidesToPdfStudio = () => onSendSlidesToPdfStudio(slides.map(({ title, body }) => ({ title, body })));
+
+  const handleExportPresentationPptx = () => {
+    try {
+      exportPresentationAsPptx(slides.map(({ title, body }) => ({ title, body })), 'PaperPilot Presentation');
+      setSlideStatus('Downloaded editable PowerPoint file (.pptx). This export contains the current text-based slide content.');
+      onLogJob('presentation-to-pptx', 'Exported ' + slides.length + '-slide PPTX presentation', slides.length);
+    } catch (error) {
+      setSlideStatus(error instanceof Error ? error.message : 'Unable to create PPTX file.');
+    }
+  };
 
     if (route === 'dashboard') {
     return (
@@ -437,6 +458,7 @@ export function SecondaryViews({
           <div><h1 className="ultron-title-glow font-headline text-xl font-semibold text-light-on-surface dark:text-dark-on-surface">Word Studio</h1><p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">Local writing workspace · autosaved in this browser</p></div>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => exportWordDraft('md')} className="px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer">Download .md</button><button type="button" onClick={() => exportWordDraft('txt')} className="px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer">Download .txt</button>
+            <button type="button" onClick={handleExportWordDocx} className="px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer">Download .docx</button>
             <button type="button" onClick={() => exportWordDraft('html')} className="px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer">Download .html</button>
             <button type="button" onClick={handleExportWordDraft} className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer"><Download className="w-3.5 h-3.5" /> Export PDF</button>
             <button type="button" onClick={() => onSendDraftToPdfStudio(draftTitle, draftText.split('\n'))} className="px-4 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container text-xs font-medium cursor-pointer">Open in PDF Studio</button>
@@ -507,7 +529,7 @@ export function SecondaryViews({
     return (
       <div className="flex-1 px-4 sm:px-6 py-6 max-w-[1500px] w-full mx-auto flex flex-col gap-5">
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="ultron-title-glow font-headline text-xl font-semibold text-light-on-surface dark:text-dark-on-surface">Presentation Studio</h1><p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">Local slide builder · autosaved in this browser</p></div>
-          <div className="flex flex-wrap gap-2"><button type="button" onClick={addSlide} className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer"><Plus className="w-4 h-4" /> Add slide</button><button type="button" onClick={exportPresentationPdf} disabled={!slides.length} className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer disabled:opacity-50"><Download className="w-4 h-4" /> Export PDF handout</button><button type="button" onClick={sendSlidesToPdfStudio} disabled={!slides.length} className="px-4 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container text-xs font-medium cursor-pointer disabled:opacity-50">Open in PDF Studio</button></div>
+          <div className="flex flex-wrap gap-2"><button type="button" onClick={addSlide} className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer"><Plus className="w-4 h-4" /> Add slide</button><button type="button" onClick={exportPresentationPdf} disabled={!slides.length} className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer disabled:opacity-50"><Download className="w-4 h-4" /> Export PDF handout</button><button type="button" onClick={handleExportPresentationPptx} disabled={!slides.length} className="px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer">Export .pptx</button><button type="button" onClick={sendSlidesToPdfStudio} disabled={!slides.length} className="px-4 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container text-xs font-medium cursor-pointer disabled:opacity-50">Open in PDF Studio</button></div>
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-4 min-h-[620px]">
           <aside className="rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low p-3 flex flex-col gap-2"><div className="flex items-center justify-between px-1 pb-1"><span className="font-mono text-[10px] uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Slides · {slides.length}</span><button type="button" onClick={addSlide} aria-label="Add slide" className="p-1.5 rounded hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high"><Plus className="w-4 h-4" /></button></div>
