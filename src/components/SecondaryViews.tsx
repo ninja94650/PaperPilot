@@ -100,14 +100,14 @@ const TOOL_CARDS = [
   },
   {
     title: 'Word Studio',
-    desc: 'Write with Markdown shortcuts, live preview, local drafts, and PDF/HTML export.',
+    desc: 'Write text-first documents with Markdown shortcuts, local drafts, and DOCX/PDF export.',
     category: 'Studio',
     route: 'word-studio' as NavRoute,
     icon: FileText,
   },
   {
     title: 'Presentation Studio',
-    desc: 'Create slides, reorder them, save locally, and export PDF handouts.',
+    desc: 'Create text-first slides, reorder locally, and export editable PPTX or PDF handouts.',
     category: 'Studio',
     route: 'presentation-studio' as NavRoute,
     icon: Presentation,
