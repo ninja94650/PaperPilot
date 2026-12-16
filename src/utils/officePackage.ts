@@ -82,7 +82,16 @@ export function createOfficeZip(files: { path: string; content: string }[]): Blo
   write32(endView, 16, offset);
   write16(endView, 20, 0);
 
-  return new Blob([...localParts, ...centralParts, end], {
+  const totalSize = offset + centralSize + end.length;
+  const archiveBuffer = new ArrayBuffer(totalSize);
+  const archive = new Uint8Array(archiveBuffer);
+  let cursor = 0;
+  for (const part of [...localParts, ...centralParts, end]) {
+    archive.set(part, cursor);
+    cursor += part.length;
+  }
+
+  return new Blob([archiveBuffer], {
     type: 'application/vnd.openxmlformats-officedocument',
   });
 }
