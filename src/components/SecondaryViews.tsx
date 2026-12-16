@@ -31,6 +31,7 @@ import type { ApiJobRecord } from '../lib/workspaceApi';
 import type { DocumentRecord, NavRoute, RevisionEntry } from '../types/paperpilot';
 import { exportPagesToPdf, imagesToPdf } from '../utils/pdfEngine';
 import { exportWordDraftAsDocx } from '../utils/docxExport';
+import { importDocxAsText } from '../utils/docxImport';
 import { exportPresentationAsPptx } from '../utils/pptxExport';
 
 interface PictureAsset { id: string; file: File; previewUrl: string; }
@@ -152,6 +153,7 @@ export function SecondaryViews({
   const [draftText, setDraftText] = useState(() => readLocalText('paperpilot-word-body', 'Start writing your document here.\n\nUse **bold**, *italic*, ## headings, and - bullets.'));
   const [wordStatus, setWordStatus] = useState('');
   const wordTextAreaRef = useRef<HTMLTextAreaElement>(null);
+  const docxFileInputRef = useRef<HTMLInputElement>(null);
   const [imageFiles, setImageFiles] = useState<PictureAsset[]>([]);
   const [imageStatus, setImageStatus] = useState<string>('');
   const [isConverting, setIsConverting] = useState(false);
@@ -212,6 +214,22 @@ export function SecondaryViews({
     ] };
     await exportPagesToPdf((draftTitle.trim().replace(/[^a-zA-Z0-9_-]+/g, '_') || 'Draft') + '.pdf', [page]);
     onLogJob('word-to-pdf', 'Exported draft ' + draftTitle + ' to PDF', 1);
+  };
+
+  const handleImportWordDocx = async (file?: File) => {
+    if (!file) return;
+    setWordStatus('Reading DOCX…');
+    try {
+      const imported = await importDocxAsText(file);
+      setDraftTitle(imported.title);
+      setDraftText(imported.body);
+      setWordStatus('Imported text from ' + file.name + '. The original DOCX layout, images, tables, headers, and advanced formatting are not preserved in this text-first editor.');
+      onLogJob('word-import-docx', 'Imported DOCX text from ' + file.name, 1);
+    } catch (error) {
+      setWordStatus(error instanceof Error ? error.message : 'Unable to import this DOCX file.');
+    } finally {
+      if (docxFileInputRef.current) docxFileInputRef.current.value = '';
+    }
   };
 
   const handleExportWordDocx = () => {
@@ -459,6 +477,8 @@ export function SecondaryViews({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h1 className="ultron-title-glow font-headline text-xl font-semibold text-light-on-surface dark:text-dark-on-surface">Word Studio</h1><p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">Local writing workspace · autosaved in this browser</p></div>
           <div className="flex flex-wrap gap-2">
+            <input ref={docxFileInputRef} type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="hidden" onChange={(event) => { void handleImportWordDocx(event.target.files?.[0]); }} />
+            <button type="button" onClick={() => docxFileInputRef.current?.click()} className="px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer">Import .docx</button>
             <button type="button" onClick={() => exportWordDraft('md')} className="px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer">Download .md</button><button type="button" onClick={() => exportWordDraft('txt')} className="px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer">Download .txt</button>
             <button type="button" onClick={handleExportWordDocx} className="px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer">Download .docx</button>
             <button type="button" onClick={() => exportWordDraft('html')} className="px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer">Download .html</button>
@@ -492,7 +512,7 @@ export function SecondaryViews({
               </article>
             </div>
           </div>
-          <p className="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Current scope: local text/Markdown drafting with PDF, HTML, and Markdown export. DOCX round-trip editing is not yet connected.</p>
+          <p className="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Current scope: local text/Markdown editing with basic DOCX text import and DOCX/PDF/HTML/Markdown export. DOCX layout, tables, images, headers, footers, and advanced formatting are not preserved; this is not a full Office round-trip editor.</p>
         </div>
       </div>
     );
