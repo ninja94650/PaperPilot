@@ -34,7 +34,7 @@ function paragraph(line: string): string {
   if (!trimmed) return '<w:p/>';
   const heading = /^(#{1,3})\s+(.+)$/.exec(trimmed);
   const bullet = /^[-*+]\s+(.+)$/.exec(trimmed);
-  const numbered = /^\\d+[.)]\s+(.+)$/.exec(trimmed);
+  const numbered = /^\d+[.)]\s+(.+)$/.exec(trimmed);
   const text = heading?.[2] ?? bullet?.[1] ?? numbered?.[1] ?? trimmed;
   const style = heading ? `<w:pPr><w:pStyle w:val="Heading${heading[1].length}"/></w:pPr>` : '';
   const prefix = bullet ? '• ' : numbered ? '‣ ' : '';
