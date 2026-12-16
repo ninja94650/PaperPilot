@@ -195,6 +195,16 @@ export function SecondaryViews({
     }
   };
 
+  const handleExportWordDraft = async () => {
+    const lines = draftText.split('\n').filter((line) => line.trim());
+    const page = { id: 'word-export-' + Date.now(), title: draftTitle || 'Draft', rot: 0, watermark: false, drawings: [], blocks: [
+      { id: 'word-heading', kind: 'heading' as const, text: draftTitle || 'Draft' },
+      ...lines.map((line, index) => ({ id: 'word-line-' + index, kind: 'paragraph' as const, text: line.trim() })),
+    ] };
+    await exportPagesToPdf((draftTitle.trim().replace(/[^a-zA-Z0-9_-]+/g, '_') || 'Draft') + '.pdf', [page]);
+    onLogJob('word-to-pdf', 'Exported draft ' + draftTitle + ' to PDF', 1);
+  };
+
   const insertWordFormatting = (prefix: string, suffix = prefix) => {
     const field = wordTextAreaRef.current;
     if (!field) return;
@@ -416,52 +426,48 @@ export function SecondaryViews({
 
   if (route === 'word-studio') {
     return (
-      <div className="flex-1 px-4 sm:px-6 py-6 max-w-5xl w-full mx-auto flex flex-col gap-4">
+      <div className="flex-1 px-4 sm:px-6 py-6 max-w-[1500px] w-full mx-auto flex flex-col gap-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="ultron-title-glow font-headline text-xl font-semibold text-light-on-surface dark:text-dark-on-surface">
-              Word Studio
-            </h1>
-            <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
-              Draft locally and convert directly to PDF Studio or download as PDF.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleExportWordDraft}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium text-light-on-surface dark:text-dark-on-surface hover:border-light-primary dark:hover:border-dark-primary cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Export PDF</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onSendDraftToPdfStudio(draftTitle, draftText.split('\n'))}
-              className="px-4 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container text-xs font-medium cursor-pointer"
-            >
-              Open in PDF Studio
-            </button>
+          <div><h1 className="ultron-title-glow font-headline text-xl font-semibold text-light-on-surface dark:text-dark-on-surface">Word Studio</h1><p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">Local writing workspace · autosaved in this browser</p></div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => exportWordDraft('md')} className="px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer">Download .md</button>
+            <button type="button" onClick={() => exportWordDraft('html')} className="px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer">Download .html</button>
+            <button type="button" onClick={handleExportWordDraft} className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer"><Download className="w-3.5 h-3.5" /> Export PDF</button>
+            <button type="button" onClick={() => onSendDraftToPdfStudio(draftTitle, draftText.split('\n'))} className="px-4 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container text-xs font-medium cursor-pointer">Open in PDF Studio</button>
           </div>
         </div>
-        <input
-          type="text"
-          value={draftTitle}
-          onChange={(e) => setDraftTitle(e.target.value)}
-          placeholder="Document title"
-          className="w-full rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low px-4 py-3 font-headline text-base font-semibold text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:border-light-primary dark:focus:border-dark-primary"
-        />
-        <textarea
-          value={draftText}
-          onChange={(e) => setDraftText(e.target.value)}
-          rows={14}
-          className="w-full rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low p-6 font-body text-sm text-light-on-surface dark:text-dark-on-surface leading-relaxed focus:outline-none focus:border-light-primary dark:focus:border-dark-primary"
-        />
+        <div className="rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low p-3 flex flex-col gap-3">
+          <input type="text" value={draftTitle} onChange={(event) => setDraftTitle(event.target.value)} placeholder="Document title" className="w-full rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface px-4 py-3 font-headline text-lg font-semibold text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:border-light-primary" />
+          <div className="flex flex-wrap items-center gap-1.5 border-y border-light-outline-variant dark:border-dark-outline-variant py-2">
+            <button type="button" onClick={() => insertWordFormatting('**')} className="p-2 rounded hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high" aria-label="Bold"><Bold className="w-4 h-4" /></button>
+            <button type="button" onClick={() => insertWordFormatting('*')} className="p-2 rounded hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high" aria-label="Italic"><Italic className="w-4 h-4" /></button>
+            <button type="button" onClick={() => insertWordFormatting('## ', '')} className="p-2 rounded hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high" aria-label="Heading"><Heading2 className="w-4 h-4" /></button>
+            <button type="button" onClick={() => insertWordFormatting('- ', '')} className="p-2 rounded hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high" aria-label="Bullet list"><List className="w-4 h-4" /></button>
+            <span className="ml-auto font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">{draftText.trim() ? draftText.trim().split(/\s+/).length : 0} words · {draftText.length} characters</span>
+          </div>
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+            <div className="flex flex-col gap-2"><label className="font-mono text-[10px] uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Editor · Markdown shortcuts</label>
+              <textarea ref={wordTextAreaRef} value={draftText} onChange={(event) => setDraftText(event.target.value)} rows={22} spellCheck className="w-full min-h-[480px] resize-y rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface p-5 font-mono text-sm text-light-on-surface dark:text-dark-on-surface leading-7 focus:outline-none focus:border-light-primary" placeholder="Start writing your document..." />
+            </div>
+            <div className="flex flex-col gap-2"><label className="font-mono text-[10px] uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Live document preview</label>
+              <article className="min-h-[480px] rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-white text-slate-900 p-6 sm:p-8 shadow-inner overflow-auto"><h1 className="text-2xl font-bold mb-5">{draftTitle || 'Untitled document'}</h1>
+                {draftText.split('\n').map((line, index) => {
+                  if (line.startsWith('## ')) return <h2 key={index} className="text-lg font-semibold mt-4 mb-2">{line.slice(3)}</h2>;
+                  if (line.startsWith('# ')) return <h2 key={index} className="text-xl font-bold mt-4 mb-2">{line.slice(2)}</h2>;
+                  if (line.startsWith('- ')) return <p key={index} className="ml-5">• {line.slice(2)}</p>;
+                  if (/^\d+\.\s/.test(line)) return <p key={index} className="ml-5">{line}</p>;
+                  return <p key={index} className="min-h-6 mb-2 whitespace-pre-wrap">{line.replace(/\*\*/g, '').replace(/\*/g, '')}</p>;
+                })}
+              </article>
+            </div>
+          </div>
+          <p className="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Current scope: local text/Markdown drafting with PDF, HTML, and Markdown export. DOCX round-trip editing is not yet connected.</p>
+        </div>
       </div>
     );
   }
 
-  if (route === 'picture-studio') {
+    if (route === 'picture-studio') {
     return (
       <div className="flex-1 px-4 sm:px-6 py-6 max-w-5xl w-full mx-auto flex flex-col gap-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
