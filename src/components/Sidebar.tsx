@@ -11,6 +11,7 @@ import {
   LayoutGrid,
   Presentation,
   Settings,
+  Shield,
   X,
   FileCheck2,
   FileType2,
@@ -158,6 +159,7 @@ export function Sidebar({
 
         {/* Footer */}
         <div className="p-3 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1 shrink-0">
+          {renderNavItem({ route: 'admin', label: 'Ninja Admin', icon: Shield })}
           {renderNavItem({ route: 'settings', label: 'Settings', icon: Settings })}
           {renderNavItem({ route: 'help', label: 'Help & Support', icon: HelpCircle })}
         </div>

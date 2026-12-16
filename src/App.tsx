@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { AdminPortal } from './components/AdminPortal';
+import { DashboardBento } from './components/DashboardBento';
 import { PdfStudio } from './components/PdfStudio';
 import { SecondaryViews } from './components/SecondaryViews';
 import { Sidebar } from './components/Sidebar';
@@ -11,11 +13,20 @@ import {
   LIBRARY_DOCUMENTS,
   clonePages,
 } from './data/initialDocument';
+import { useAuth } from './context/AuthContext';
 import {
   clearAutosaveSession,
   loadAutosaveSession,
   saveAutosaveSession,
 } from './lib/autosave';
+import {
+  deleteCloudDocument,
+  fetchCloudDocuments,
+  fetchCloudJobs,
+  logCloudJob,
+  toggleCloudDocumentStar,
+  upsertCloudDocument,
+} from './lib/firebase';
 import { isSupabaseConfigured } from './lib/supabase';
 import {
   deleteWorkspaceDocument,
@@ -29,6 +40,7 @@ import {
 import type { DocumentRecord, NavRoute, PdfPageItem, RevisionEntry } from './types/paperpilot';
 
 export default function App() {
+  const { user, authReady, isNinjaAdmin } = useAuth();
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try {
       const saved = localStorage.getItem('paperpilot-theme');
@@ -39,7 +51,7 @@ export default function App() {
     return 'dark';
   });
 
-  const [activeRoute, setActiveRoute] = useState<NavRoute>('pdf-studio');
+  const [activeRoute, setActiveRoute] = useState<NavRoute>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -50,8 +62,9 @@ export default function App() {
   const [libraryDocs, setLibraryDocs] = useState<DocumentRecord[]>(LIBRARY_DOCUMENTS);
   const [recentJobs, setRecentJobs] = useState<ApiJobRecord[]>([]);
   const [autosaveTimestamp, setAutosaveTimestamp] = useState<number | null>(null);
-  const [storageMode, setStorageMode] = useState<'supabase' | 'browser-first-local'>(
-    isSupabaseConfigured ? 'supabase' : 'browser-first-local',
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [storageMode, setStorageMode] = useState<'firebase-cloud' | 'supabase'>(
+    isSupabaseConfigured ? 'supabase' : 'firebase-cloud',
   );
   const hydratedRef = useRef(false);
 
@@ -71,6 +84,24 @@ export default function App() {
   }, [theme]);
 
   const refreshBackendState = () => {
+    if (user?.uid) {
+      fetchCloudDocuments(user.uid)
+        .then((docs) => {
+          setLibraryDocs(docs);
+        })
+        .catch(() => {
+          // Keep current state on transient errors
+        });
+      fetchCloudJobs(user.uid)
+        .then((jobs) => {
+          setRecentJobs(jobs);
+        })
+        .catch(() => {
+          // Keep current state on transient errors
+        });
+      return;
+    }
+
     fetchWorkspaceDocuments().then((docs) => {
       if (!docs || docs.length === 0) return;
       const mapped: DocumentRecord[] = docs.map((d) => {
@@ -90,7 +121,6 @@ export default function App() {
           status: d.status === 'ready' ? 'Ready' : d.status,
         };
       });
-      // Merge server records ahead of sample records (deduped by name)
       setLibraryDocs(() => {
         const seen = new Set(mapped.map((m) => m.name));
         return [...mapped, ...LIBRARY_DOCUMENTS.filter((s) => !seen.has(s.name))];
@@ -101,6 +131,11 @@ export default function App() {
       if (jobs) setRecentJobs(jobs);
     });
   };
+
+  useEffect(() => {
+    if (!authReady) return;
+    refreshBackendState();
+  }, [authReady, user?.uid]);
 
   // Restore IndexedDB autosave session + check backend health on mount
   useEffect(() => {
@@ -157,6 +192,7 @@ export default function App() {
   };
 
   const handleRecordRevision = (label: string, pageCount: number, toolOverride?: string) => {
+    const authorName = isNinjaAdmin ? 'Ninja' : user?.displayName || user?.email || 'Guest';
     setRevisions((prev) => {
       const nextVer = prev.length + 1;
       const now = new Date();
@@ -167,7 +203,7 @@ export default function App() {
           version: `v${nextVer}`,
           label,
           timestamp: `Today · ${timeStr}`,
-          author: 'Alex Kim',
+          author: authorName,
           pageCount,
         },
         ...prev,
@@ -185,28 +221,127 @@ export default function App() {
             ? 'word-to-pdf'
             : 'open-pdf');
 
+    if (user?.uid) {
+      logCloudJob(user.uid, {
+        tool: inferredTool,
+        status: 'succeeded',
+        label,
+        documentName,
+        pageCount,
+      })
+        .then(() => refreshBackendState())
+        .catch(() => {});
+    }
+
     logWorkspaceJob({
       tool: inferredTool,
       status: 'succeeded',
       input_metadata: { documentName, pageCount },
       output_metadata: { storageMode, label },
-    }).then(() => refreshBackendState());
+    }).then(() => {
+      if (!user?.uid) refreshBackendState();
+    });
   };
 
   const handleOpenDocumentInStudio = (name: string, size: string) => {
     setDocumentName(name);
     setDocumentSize(size);
+    const sizeBytes = Math.max(1024, Math.round(parseFloat(size) * 1024) || 1024);
+    if (user?.uid) {
+      upsertCloudDocument(user.uid, {
+        name,
+        pageCount: pages.length,
+        sizeBytes,
+        status: 'Ready',
+      })
+        .then(() => refreshBackendState())
+        .catch(() => {});
+    }
     upsertWorkspaceDocument({
       name,
       page_count: pages.length,
-      size_bytes: Math.max(1024, Math.round(parseFloat(size) * 1024) || 1024),
+      size_bytes: sizeBytes,
       status: 'ready',
-    }).then(() => refreshBackendState());
+    }).then(() => {
+      if (!user?.uid) refreshBackendState();
+    });
   };
 
   const handleDeleteDocument = async (id: string) => {
+    if (user?.uid) {
+      try {
+        await deleteCloudDocument(user.uid, id);
+      } catch {
+        // Ignore if doc was only in server fallback
+      }
+    }
     await deleteWorkspaceDocument(id);
     setLibraryDocs((prev) => prev.filter((doc) => doc.id !== id));
+  };
+
+  const handleToggleStar = (id: string) => {
+    setLibraryDocs((prev) =>
+      prev.map((doc) => {
+        if (doc.id !== id) return doc;
+        const nextStarred = !doc.isStarred;
+        if (user?.uid) {
+          void toggleCloudDocumentStar(user.uid, id, nextStarred).catch(() => {});
+        }
+        return { ...doc, isStarred: nextStarred };
+      }),
+    );
+  };
+
+  const handleImportPdfPages = (name: string, size: string, importedPages: PdfPageItem[]) => {
+    setDocumentName(name);
+    setDocumentSize(size);
+    setPages(importedPages);
+    handleRecordRevision(`Imported ${name}`, importedPages.length, 'open-pdf');
+    const sizeBytes = Math.max(1024, Math.round(parseFloat(size) * 1024) || 1024);
+    if (user?.uid) {
+      upsertCloudDocument(user.uid, {
+        name,
+        pageCount: importedPages.length,
+        sizeBytes,
+        status: 'Ready',
+      })
+        .then(() => refreshBackendState())
+        .catch(() => {});
+    }
+    upsertWorkspaceDocument({
+      name,
+      page_count: importedPages.length,
+      size_bytes: sizeBytes,
+      status: 'ready',
+    }).then(() => {
+      if (!user?.uid) refreshBackendState();
+    });
+  };
+
+  const handleSyncCloud = async () => {
+    setIsSyncing(true);
+    try {
+      const sizeBytes = Math.max(1024, Math.round(parseFloat(documentSize) * 1024) || 1024);
+      if (user?.uid && documentName) {
+        await upsertCloudDocument(user.uid, {
+          name: documentName,
+          pageCount: pages.length,
+          sizeBytes,
+          status: 'Ready',
+        });
+      }
+      if (documentName) {
+        await upsertWorkspaceDocument({
+          name: documentName,
+          page_count: pages.length,
+          size_bytes: sizeBytes,
+          status: 'ready',
+        });
+      }
+      refreshBackendState();
+    } finally {
+      setIsSyncing(false);
+    }
   };
 
   const handleSendDraftToPdfStudio = (title: string, bodyLines: string[]) => {
@@ -279,7 +414,21 @@ export default function App() {
         />
 
         <main className="flex-1 flex flex-col min-w-0">
-          {activeRoute === 'pdf-studio' ? (
+          {activeRoute === 'dashboard' ? (
+            <DashboardBento
+              documentName={documentName}
+              pages={pages}
+              libraryDocs={libraryDocs}
+              storageMode={storageMode}
+              onNavigate={setActiveRoute}
+              onOpenDocumentInStudio={handleOpenDocumentInStudio}
+              onDeleteDocument={handleDeleteDocument}
+              onToggleStar={handleToggleStar}
+              onImportPdfPages={handleImportPdfPages}
+              onSyncCloud={handleSyncCloud}
+              isSyncing={isSyncing}
+            />
+          ) : activeRoute === 'pdf-studio' ? (
             <PdfStudio
               documentName={documentName}
               documentSize={documentSize}
@@ -289,7 +438,17 @@ export default function App() {
               onDocumentMetaChange={handleOpenDocumentInStudio}
               onPagesChange={(next) => setPages(next)}
               onRecordRevision={(label, count) => handleRecordRevision(label, count)}
+              onDeleteActiveDocument={() => {
+                const match = libraryDocs.find((d) => d.name === documentName);
+                if (match) {
+                  deleteWorkspaceDocument(match.id).catch(() => {});
+                  setLibraryDocs((prev) => prev.filter((d) => d.id !== match.id));
+                }
+                handleClearLocalWorkspace();
+              }}
             />
+          ) : activeRoute === 'admin' ? (
+            <AdminPortal onDocumentsChanged={refreshBackendState} />
           ) : (
             <SecondaryViews
               route={activeRoute}

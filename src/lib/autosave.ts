@@ -1,10 +1,11 @@
 import type { NavRoute, PdfPageItem, RevisionEntry } from '../types/paperpilot';
 
 const DB_NAME = 'PaperPilotWorkspaceDB';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_NAME = 'workspace';
-const SESSION_KEY = 'paperpilot_draft_session_v1';
-const METADATA_KEY = 'paperpilot_draft_metadata';
+const SESSION_KEY = 'paperpilot_draft_session_v2';
+const METADATA_KEY = 'paperpilot_draft_metadata_v2';
+const LEGACY_METADATA_KEY = 'paperpilot_draft_metadata';
 
 export interface AutosavePayload {
   version: number;
@@ -25,9 +26,10 @@ function openWorkspaceDB(): Promise<IDBDatabase> {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = (event) => {
       const db = (event.target as IDBOpenDBRequest).result;
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+      if (db.objectStoreNames.contains(STORE_NAME)) {
+        db.deleteObjectStore(STORE_NAME);
       }
+      db.createObjectStore(STORE_NAME, { keyPath: 'id' });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -37,7 +39,7 @@ function openWorkspaceDB(): Promise<IDBDatabase> {
 export async function saveAutosaveSession(payload: Omit<AutosavePayload, 'version' | 'timestamp'>): Promise<number> {
   const timestamp = Date.now();
   const fullPayload: AutosavePayload = {
-    version: 1,
+    version: 2,
     timestamp,
     ...payload,
   };
@@ -56,6 +58,7 @@ export async function saveAutosaveSession(payload: Omit<AutosavePayload, 'versio
   }
 
   try {
+    localStorage.removeItem(LEGACY_METADATA_KEY);
     localStorage.setItem(
       METADATA_KEY,
       JSON.stringify({
@@ -75,6 +78,12 @@ export async function saveAutosaveSession(payload: Omit<AutosavePayload, 'versio
 
 export async function loadAutosaveSession(): Promise<AutosavePayload | null> {
   try {
+    localStorage.removeItem(LEGACY_METADATA_KEY);
+  } catch {
+    // ignore storage errors
+  }
+
+  try {
     const db = await openWorkspaceDB();
     const record = await new Promise<{ id: string; data: AutosavePayload } | undefined>(
       (resolve, reject) => {
@@ -85,8 +94,17 @@ export async function loadAutosaveSession(): Promise<AutosavePayload | null> {
         req.onerror = () => reject(req.error);
       },
     );
-    if (record?.data?.pages?.length) {
-      return record.data;
+    const data = record?.data;
+    if (
+      data &&
+      data.version === 2 &&
+      data.pages?.length &&
+      !(
+        data.documentName === 'Q4_Financial_Summary.pdf' &&
+        data.pages[0]?.title === 'Executive Revenue & Margin Overview'
+      )
+    ) {
+      return data;
     }
   } catch {
     // ignore IndexedDB read errors
@@ -96,6 +114,7 @@ export async function loadAutosaveSession(): Promise<AutosavePayload | null> {
 
 export async function clearAutosaveSession(): Promise<void> {
   try {
+    localStorage.removeItem(LEGACY_METADATA_KEY);
     localStorage.removeItem(METADATA_KEY);
     const db = await openWorkspaceDB();
     await new Promise<void>((resolve, reject) => {

@@ -1,0 +1,137 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && request.auth.token.email == 'ninja94650@gmail.com';
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDocumentMeta(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'kind', 'pageCount', 'sizeBytes', 'status', 'isStarred', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'kind', 'pageCount', 'sizeBytes', 'status', 'isStarred', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 255
+        && data.kind is string && data.kind in ['PDF', 'DOCX', 'PPTX', 'PNG']
+        && data.pageCount is number && data.pageCount >= 0 && data.pageCount <= 5000
+        && data.sizeBytes is number && data.sizeBytes >= 0 && data.sizeBytes <= 500000000
+        && data.status is string && data.status in ['Ready', 'Processing', 'Archived']
+        && data.isStarred is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJobLog(data, userId) {
+      return data.keys().hasAll(['ownerId', 'tool', 'status', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'tool', 'status', 'label', 'documentName', 'pageCount', 'createdAt'])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.tool is string && data.tool.size() >= 1 && data.tool.size() <= 80
+        && data.status is string && data.status in ['succeeded', 'failed', 'running']
+        && (!('label' in data) || (data.label is string && data.label.size() <= 240))
+        && (!('documentName' in data) || (data.documentName is string && data.documentName.size() <= 255))
+        && (!('pageCount' in data) || (data.pageCount is number && data.pageCount >= 0 && data.pageCount <= 5000))
+        && data.createdAt is timestamp;
+    }
+
+    // Health check document (read-only connectivity check)
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Private user profiles (PII isolated to owner or verified Ninja admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // Per-user cloud documents metadata
+      match /documents/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) && resource.data.ownerId == request.auth.uid) || isAdmin();
+        allow create: if isValidId(userId)
+          && isValidId(docId)
+          && isVerified()
+          && isOwner(userId)
+          && isValidDocumentMeta(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(docId)
+          && isVerified()
+          && isOwner(userId)
+          && isValidDocumentMeta(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'kind', 'pageCount', 'sizeBytes', 'status', 'isStarred', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Per-user processing job history
+      match /jobs/{jobId} {
+        allow get: if isValidId(userId) && isValidId(jobId) && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) && resource.data.ownerId == request.auth.uid) || isAdmin();
+        allow create: if isValidId(userId)
+          && isValidId(jobId)
+          && isVerified()
+          && isOwner(userId)
+          && isValidJobLog(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(jobId) && (isOwner(userId) || isAdmin());
+      }
+    }
+  }
+}

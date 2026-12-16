@@ -1,5 +1,6 @@
 import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
 import type { PdfPageItem, PdfProtectionOptions } from '../types/paperpilot';
+import { renderPdfWithPdfJs } from './pdfRenderer';
 
 function wrapText(text: string, maxChars: number): string[] {
   const words = text.replace(/\s+/g, ' ').trim().split(' ');
@@ -51,38 +52,59 @@ export async function exportPagesToPdf(
       : 'Exported locally without server upload',
   );
 
-  const pageWidth = 595.28; // A4 pt
-  const pageHeight = 841.89;
+  const defaultPageWidth = 595.28; // A4 pt
+  const defaultPageHeight = 841.89;
   const marginX = 52;
-  const contentWidth = pageWidth - marginX * 2;
 
-  pages.forEach((pg, pageIndex) => {
+  for (let pageIndex = 0; pageIndex < pages.length; pageIndex += 1) {
+    const pg = pages[pageIndex];
+    const pageWidth = pg.width && pg.width > 0 ? pg.width : defaultPageWidth;
+    const pageHeight = pg.height && pg.height > 0 ? pg.height : defaultPageHeight;
+    const contentWidth = pageWidth - marginX * 2;
     const page = pdfDoc.addPage([pageWidth, pageHeight]);
     if (pg.rot) {
       page.setRotation(degrees(pg.rot % 360));
     }
 
-    // Header bar
-    page.drawText(`PDF · Page ${pageIndex + 1} of ${pages.length}`, {
-      x: marginX,
-      y: pageHeight - 44,
-      size: 9,
-      font: fontRegular,
-      color: rgb(0.35, 0.37, 0.46),
-    });
-    page.drawText('A4 Portrait', {
-      x: pageWidth - marginX - 52,
-      y: pageHeight - 44,
-      size: 9,
-      font: fontRegular,
-      color: rgb(0.35, 0.37, 0.46),
-    });
-    page.drawLine({
-      start: { x: marginX, y: pageHeight - 54 },
-      end: { x: pageWidth - marginX, y: pageHeight - 54 },
-      thickness: 0.75,
-      color: rgb(0.78, 0.77, 0.85),
-    });
+    if (pg.renderedImage) {
+      try {
+        const res = await fetch(pg.renderedImage);
+        const imgBytes = new Uint8Array(await res.arrayBuffer());
+        const embedded = pg.renderedImage.startsWith('data:image/png')
+          ? await pdfDoc.embedPng(imgBytes)
+          : await pdfDoc.embedJpg(imgBytes);
+        page.drawImage(embedded, {
+          x: 0,
+          y: 0,
+          width: pageWidth,
+          height: pageHeight,
+        });
+      } catch {
+        // Fallback silently to blank sheet if embedded preview fails
+      }
+    } else {
+      // Header bar for authored blank pages only
+      page.drawText(`PDF · Page ${pageIndex + 1} of ${pages.length}`, {
+        x: marginX,
+        y: pageHeight - 44,
+        size: 9,
+        font: fontRegular,
+        color: rgb(0.35, 0.37, 0.46),
+      });
+      page.drawText('A4 Portrait', {
+        x: pageWidth - marginX - 52,
+        y: pageHeight - 44,
+        size: 9,
+        font: fontRegular,
+        color: rgb(0.35, 0.37, 0.46),
+      });
+      page.drawLine({
+        start: { x: marginX, y: pageHeight - 54 },
+        end: { x: pageWidth - marginX, y: pageHeight - 54 },
+        thickness: 0.75,
+        color: rgb(0.78, 0.77, 0.85),
+      });
+    }
 
     if (pg.watermark) {
       page.drawText('CONFIDENTIAL', {
@@ -326,20 +348,22 @@ export async function exportPagesToPdf(
       }
     }
 
-    // Footer line
-    page.drawText(
-      options?.flattenAnnotations
-        ? 'Annotations flattened locally · PaperPilot Browser Engine'
-        : 'Editable metadata preserved · PaperPilot Browser Engine',
-      {
-        x: marginX,
-        y: 34,
-        size: 8.5,
-        font: fontRegular,
-        color: rgb(0.47, 0.46, 0.53),
-      },
-    );
-  });
+    if (!pg.renderedImage) {
+      // Footer line for authored blank pages only
+      page.drawText(
+        options?.flattenAnnotations
+          ? 'Annotations flattened locally · PaperPilot Browser Engine'
+          : 'Editable metadata preserved · PaperPilot Browser Engine',
+        {
+          x: marginX,
+          y: 34,
+          size: 8.5,
+          font: fontRegular,
+          color: rgb(0.47, 0.46, 0.53),
+        },
+      );
+    }
+  }
 
   const pdfBytes = await pdfDoc.save({ useObjectStreams: true });
   triggerDownload(pdfBytes, filename);
@@ -555,40 +579,43 @@ export async function readUploadedPdfInfo(file: File): Promise<{
   kb: number;
   pages: PdfPageItem[];
 }> {
-  const kb = Math.max(1, Math.round(file.size / 1024));
-  let pageCount = 1;
-
   try {
-    const buffer = await file.arrayBuffer();
-    const doc = await PDFDocument.load(buffer, { ignoreEncryption: true });
-    pageCount = Math.max(1, doc.getPageCount());
+    return await renderPdfWithPdfJs(file);
   } catch {
-    pageCount = 1;
+    const kb = Math.max(1, Math.round(file.size / 1024));
+    let pageCount = 1;
+    try {
+      const buffer = await file.arrayBuffer();
+      const doc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+      pageCount = Math.max(1, doc.getPageCount());
+    } catch {
+      pageCount = 1;
+    }
+
+    const baseTitle = file.name.replace(/\.pdf$/i, '');
+    const capped = Math.min(pageCount, 24);
+    const pages: PdfPageItem[] = Array.from({ length: capped }, (_, idx) => ({
+      id: `upload-${Date.now()}-${idx + 1}`,
+      title: pageCount === 1 ? baseTitle : `${baseTitle} — Page ${idx + 1}`,
+      rot: 0,
+      watermark: false,
+      drawings: [],
+      blocks: [
+        {
+          id: `up-h-${Date.now()}-${idx}`,
+          kind: 'heading',
+          text: idx === 0 ? file.name : `${baseTitle} · Page ${idx + 1}`,
+        },
+        {
+          id: `up-p-${Date.now()}-${idx}`,
+          kind: 'paragraph',
+          text: `Could not rasterize preview for this PDF (${kb} KB). You can still annotate, rotate, watermark, or export it locally.`,
+        },
+      ],
+    }));
+
+    return { pageCount, kb, pages };
   }
-
-  const baseTitle = file.name.replace(/\.pdf$/i, '');
-  const capped = Math.min(pageCount, 24);
-  const pages: PdfPageItem[] = Array.from({ length: capped }, (_, idx) => ({
-    id: `upload-${Date.now()}-${idx + 1}`,
-    title: pageCount === 1 ? baseTitle : `${baseTitle} — Page ${idx + 1}`,
-    rot: 0,
-    watermark: false,
-    drawings: [],
-    blocks: [
-      {
-        id: `up-h-${Date.now()}-${idx}`,
-        kind: 'heading',
-        text: idx === 0 ? file.name : `${baseTitle} · Page ${idx + 1}`,
-      },
-      {
-        id: `up-p-${Date.now()}-${idx}`,
-        kind: 'paragraph',
-        text: `Opened locally in PDF Studio (${kb} KB · ${pageCount} total page${pageCount === 1 ? '' : 's'}). Click any block to edit text or use the tabbed ribbon above to annotate, rotate, redact, watermark, or export.`,
-      },
-    ],
-  }));
-
-  return { pageCount, kb, pages };
 }
 
 export async function imagesToPdf(

@@ -9,6 +9,8 @@ import {
   GitMerge,
   Images,
   Lock,
+  LogIn,
+  LogOut,
   Presentation,
   RotateCw,
   Scissors,
@@ -17,6 +19,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import type { ApiJobRecord } from '../lib/workspaceApi';
 import type { DocumentRecord, NavRoute, RevisionEntry } from '../types/paperpilot';
 import { exportPagesToPdf, imagesToPdf } from '../utils/pdfEngine';
@@ -29,7 +32,7 @@ interface SecondaryViewsProps {
   libraryDocs: DocumentRecord[];
   recentJobs: ApiJobRecord[];
   theme: 'dark' | 'light';
-  storageMode: 'supabase' | 'browser-first-local';
+  storageMode: 'firebase-cloud' | 'supabase';
   onToggleTheme: () => void;
   onNavigate: (route: NavRoute) => void;
   onOpenDocumentInStudio: (name: string, size: string) => void;
@@ -108,6 +111,7 @@ export function SecondaryViews({
   onLogJob,
   onClearLocalWorkspace,
 }: SecondaryViewsProps) {
+  const { user, isNinjaAdmin, signIn, signOut } = useAuth();
   const [toolFilter, setToolFilter] = useState<'All' | 'Organize' | 'Protect' | 'Studio'>('All');
   const [draftTitle, setDraftTitle] = useState('Q1 Executive Memo');
   const [draftText, setDraftText] = useState(
@@ -210,7 +214,7 @@ export function SecondaryViews({
               {libraryDocs.length}
             </p>
             <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
-              {storageMode === 'supabase' ? 'Supabase synced' : 'Local API synced'}
+              {storageMode === 'supabase' ? 'Supabase synced' : 'Firebase Cloud synced'}
             </p>
           </div>
           <div className="rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low p-4">
@@ -506,7 +510,7 @@ export function SecondaryViews({
             {route === 'my-files' ? 'My Files' : 'Recent Documents'}
           </h1>
           <p className="text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
-            Workspace library ({storageMode === 'supabase' ? 'Supabase' : 'Local API'}) · Click any file to open in PDF Studio.
+            Cloud library ({storageMode === 'supabase' ? 'Supabase' : 'Firebase Cloud'}) · Click any file to open in PDF Studio.
           </p>
         </div>
         <div className="rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low overflow-x-auto">
@@ -652,19 +656,64 @@ export function SecondaryViews({
         </h1>
         <div className="rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
           <div className="p-4 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <span className="w-10 h-10 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-sm font-semibold flex items-center justify-center">
-                AK
-              </span>
-              <div>
-                <p className="text-sm font-medium text-light-on-surface dark:text-dark-on-surface">
-                  Alex Kim
+            <div className="flex items-center gap-3 min-w-0">
+              {user?.photoURL ? (
+                <img
+                  src={user.photoURL}
+                  alt={user.displayName || 'Account'}
+                  referrerPolicy="no-referrer"
+                  className="w-10 h-10 rounded-full object-cover shrink-0"
+                />
+              ) : (
+                <span className="w-10 h-10 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-sm font-semibold flex items-center justify-center shrink-0">
+                  {user
+                    ? (user.displayName || user.email || 'U')
+                        .split(/\s+/)
+                        .map((p) => p[0])
+                        .join('')
+                        .slice(0, 2)
+                        .toUpperCase()
+                    : 'PP'}
+                </span>
+              )}
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-light-on-surface dark:text-dark-on-surface truncate">
+                  {user
+                    ? isNinjaAdmin
+                      ? `Ninja (${user.email})`
+                      : user.displayName || user.email
+                    : 'Guest Session'}
                 </p>
-                <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  Local Workspace · PaperPilot Free OS
+                <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                  {user
+                    ? `Cloud Workspace · ${user.email}`
+                    : 'Sign in with Google to sync documents across devices'}
                 </p>
               </div>
             </div>
+            {user ? (
+              <button
+                type="button"
+                onClick={() => {
+                  void signOut();
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium text-light-on-surface dark:text-dark-on-surface hover:border-light-primary dark:hover:border-dark-primary cursor-pointer shrink-0"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sign Out</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  void signIn();
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container text-xs font-medium hover:opacity-95 cursor-pointer shrink-0"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>Sign In</span>
+              </button>
+            )}
           </div>
           <div className="p-4 flex items-center justify-between gap-4">
             <div>
@@ -693,21 +742,21 @@ export function SecondaryViews({
                 <p className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
                   {storageMode === 'supabase'
                     ? 'Connected to Supabase Auth, Postgres metadata, and private documents bucket.'
-                    : 'Running browser-first with IndexedDB autosave and Express /api/* metadata endpoints.'}
+                    : 'Connected to Firebase Cloud (Firestore database & Google Sign-In) with encrypted per-user access.'}
                 </p>
               </div>
             </div>
             <span className="font-mono text-xs text-light-success dark:text-dark-success shrink-0">
-              {storageMode === 'supabase' ? 'Supabase' : 'Local'}
+              {storageMode === 'supabase' ? 'Supabase' : 'Cloud'}
             </span>
           </div>
           <div className="p-4 flex items-center justify-between gap-4">
             <div>
               <p className="text-sm font-medium text-light-on-surface dark:text-dark-on-surface">
-                Reset Local Workspace
+                Clear Active Draft
               </p>
               <p className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Clears IndexedDB autosaved draft data and restores the sample Q4 report.
+                Clears the current editor draft and returns to the empty upload screen.
               </p>
             </div>
             <button

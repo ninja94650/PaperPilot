@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Menu, Moon, Search, Sun } from 'lucide-react';
+import { LogIn, Menu, Moon, Search, Sun } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import type { NavRoute } from '../types/paperpilot';
 
 interface TopBarProps {
@@ -27,6 +28,7 @@ const ROUTE_LABELS: Record<NavRoute, string> = {
   settings: 'Settings',
   help: 'Help & Support',
   profile: 'Account Profile',
+  admin: 'Ninja Admin',
 };
 
 const QUICK_RESULTS: { label: string; category: string; route: NavRoute }[] = [
@@ -52,8 +54,18 @@ export function TopBar({
   onNavigate,
   documentName,
 }: TopBarProps) {
+  const { user, signIn, isNinjaAdmin } = useAuth();
   const [searchFocused, setSearchFocused] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const displayName = user?.displayName || user?.email?.split('@')[0] || 'Cloud Account';
+  const initials = displayName
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((p) => p[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase() || 'CC';
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -71,12 +83,16 @@ export function TopBar({
 
   const filteredResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const docEntry = {
-      label: documentName,
-      category: 'Open PDF',
-      route: 'pdf-studio' as NavRoute,
-    };
-    const pool = [docEntry, ...QUICK_RESULTS];
+    const pool = documentName
+      ? [
+          {
+            label: documentName,
+            category: 'Open PDF',
+            route: 'pdf-studio' as NavRoute,
+          },
+          ...QUICK_RESULTS,
+        ]
+      : QUICK_RESULTS;
     if (!q) return pool.slice(0, 6);
     return pool.filter(
       (item) =>
@@ -186,19 +202,41 @@ export function TopBar({
           )}
         </button>
 
-        <button
-          type="button"
-          onClick={() => onNavigate('profile')}
-          aria-label="Alex Kim — Account settings"
-          className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
-        >
-          <span className="w-6 h-6 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-[11px] font-medium flex items-center justify-center">
-            AK
-          </span>
-          <span className="hidden md:inline font-label text-xs font-medium text-light-on-surface dark:text-dark-on-surface">
-            Alex Kim
-          </span>
-        </button>
+        {user ? (
+          <button
+            type="button"
+            onClick={() => onNavigate('profile')}
+            aria-label={`${displayName} — Account settings`}
+            className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            {user.photoURL ? (
+              <img
+                src={user.photoURL}
+                alt={displayName}
+                referrerPolicy="no-referrer"
+                className="w-6 h-6 rounded-full object-cover"
+              />
+            ) : (
+              <span className="w-6 h-6 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-[11px] font-medium flex items-center justify-center">
+                {initials}
+              </span>
+            )}
+            <span className="hidden md:inline font-label text-xs font-medium text-light-on-surface dark:text-dark-on-surface">
+              {isNinjaAdmin ? 'Ninja' : displayName}
+            </span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              void signIn();
+            }}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container font-label text-xs font-medium hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-opacity cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Sign In</span>
+          </button>
+        )}
       </div>
     </header>
   );

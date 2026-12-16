@@ -11,7 +11,8 @@ export type NavRoute =
   | 'revision-history'
   | 'settings'
   | 'help'
-  | 'profile';
+  | 'profile'
+  | 'admin';
 
 export type RibbonTab = 'home' | 'annotate' | 'organize' | 'protect' | 'view';
 
@@ -59,6 +60,10 @@ export interface PdfPageItem {
   watermark: boolean;
   blocks: PageBlock[];
   drawings: DrawingStroke[];
+  renderedImage?: string;
+  width?: number;
+  height?: number;
+  extractedText?: string;
 }
 
 export interface RevisionEntry {
@@ -78,6 +83,7 @@ export interface DocumentRecord {
   size: string;
   updatedAt: string;
   status: string;
+  isStarred?: boolean;
 }
 
 export interface PdfProtectionOptions {

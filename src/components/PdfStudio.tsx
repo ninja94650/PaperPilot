@@ -51,11 +51,12 @@ interface PdfStudioProps {
   documentName: string;
   documentSize: string;
   pages: PdfPageItem[];
-  storageMode: 'supabase' | 'browser-first-local';
+  storageMode: 'firebase-cloud' | 'supabase';
   autosaveTimestamp: number | null;
   onDocumentMetaChange: (name: string, size: string) => void;
   onPagesChange: (nextPages: PdfPageItem[], note?: string) => void;
   onRecordRevision: (label: string, pageCount: number) => void;
+  onDeleteActiveDocument: () => void;
 }
 
 const TOOL_LABELS: Record<EditorTool, string> = {
@@ -75,6 +76,7 @@ export function PdfStudio({
   onDocumentMetaChange,
   onPagesChange,
   onRecordRevision,
+  onDeleteActiveDocument,
 }: PdfStudioProps) {
   const [activeTab, setActiveTab] = useState<RibbonTab>('home');
   const [activeTool, setActiveTool] = useState<EditorTool>('select');
@@ -84,6 +86,7 @@ export function PdfStudio({
   const [statusTone, setStatusTone] = useState<'success' | 'warning' | 'primary'>('success');
   const [ribbonNote, setRibbonNote] = useState('pdf-lib browser engine · Click any page to edit');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showDeleteDocConfirm, setShowDeleteDocConfirm] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
 
   // Undo / Redo stacks
@@ -591,6 +594,77 @@ export function PdfStudio({
         : 'border border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface'
     }`;
 
+  const handleStartBlankPdf = () => {
+    const blankPage: PdfPageItem = {
+      id: `page-blank-${Date.now()}`,
+      title: 'Untitled Document',
+      rot: 0,
+      watermark: false,
+      drawings: [],
+      blocks: [
+        {
+          id: `blank-h-${Date.now()}`,
+          kind: 'heading',
+          text: 'Untitled Document',
+        },
+        {
+          id: `blank-p-${Date.now()}`,
+          kind: 'paragraph',
+          text: 'Click anywhere on this page to start typing, or use the ribbon above to annotate and export.',
+        },
+      ],
+    };
+    onDocumentMetaChange('Untitled_Document.pdf', '1 KB');
+    onPagesChange([blankPage], 'Started blank PDF document');
+    setStatusBadge('Draft · Unsaved');
+    setStatusTone('warning');
+    onRecordRevision('Created blank PDF document', 1);
+  };
+
+  if (pages.length === 0 || !currentPage) {
+    return (
+      <div className="flex-1 px-4 sm:px-6 py-10 max-w-4xl w-full mx-auto flex flex-col items-center justify-center">
+        <div className="w-full rounded-xl border border-dashed border-light-outline dark:border-dark-outline bg-light-surface-container-lowest dark:bg-dark-surface-container-low p-10 flex flex-col items-center text-center gap-4">
+          <div className="w-14 h-14 rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant text-light-primary dark:text-dark-primary flex items-center justify-center">
+            <Upload className="w-7 h-7" aria-hidden="true" />
+          </div>
+          <div>
+            <h1 className="ultron-title-glow font-headline text-xl font-semibold text-light-on-surface dark:text-dark-on-surface">
+              Upload a document to get started
+            </h1>
+            <p className="text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1.5 max-w-md leading-relaxed">
+              Open a PDF from your computer to edit text, annotate, reorder pages, watermark, or sign locally in your browser with zero server uploads.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+            <label className="ultron-glow-cta inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container font-label text-xs font-medium cursor-pointer hover:opacity-90 transition-opacity">
+              <Upload className="w-4 h-4" />
+              <span>Upload PDF</span>
+              <input
+                ref={openPdfInputRef}
+                type="file"
+                accept=".pdf,application/pdf"
+                className="sr-only"
+                onChange={handleOpenPdfFile}
+              />
+            </label>
+            <button
+              type="button"
+              onClick={handleStartBlankPdf}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:border-light-primary dark:hover:border-dark-primary font-label text-xs font-medium cursor-pointer transition-colors"
+            >
+              <FilePlus2 className="w-4 h-4" />
+              <span>Create Blank PDF</span>
+            </button>
+          </div>
+          <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant pt-1">
+            Browser-side pdf-lib engine · Your files stay on your device
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex-1 px-4 sm:px-6 py-5 max-w-7xl w-full mx-auto flex flex-col gap-4">
       {/* Studio Header & Action Bar */}
@@ -633,6 +707,16 @@ export function PdfStudio({
               onChange={handleOpenPdfFile}
             />
           </label>
+
+          <button
+            type="button"
+            onClick={() => setShowDeleteDocConfirm(true)}
+            aria-label="Delete uploaded document"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-light-error/40 text-light-error dark:text-dark-error hover:bg-light-error-container/40 dark:hover:bg-dark-error-container/40 font-label text-xs font-medium transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Delete</span>
+          </button>
 
           <input
             ref={mergePdfInputRef}
@@ -1011,12 +1095,24 @@ export function PdfStudio({
                   key={pg.id}
                   type="button"
                   onClick={() => scrollToPage(idx)}
-                  className={`shrink-0 xl:w-full text-left rounded-lg p-2.5 flex flex-col gap-1 transition-colors duration-150 cursor-pointer ${
+                  className={`shrink-0 xl:w-full text-left rounded-lg p-2 flex flex-col gap-1.5 transition-colors duration-150 cursor-pointer ${
                     isActive
                       ? 'border-2 border-light-primary dark:border-dark-primary bg-light-surface-container-low dark:bg-dark-surface-container-high'
                       : 'border border-light-outline-variant dark:border-dark-outline-variant hover:border-light-primary dark:hover:border-dark-primary'
                   }`}
                 >
+                  {pg.renderedImage && (
+                    <div className="w-24 xl:w-full rounded overflow-hidden border border-light-outline-variant bg-white">
+                      <img
+                        src={pg.renderedImage}
+                        alt={`Page ${idx + 1} preview`}
+                        className="w-full h-auto block"
+                        style={{
+                          transform: pg.rot ? `rotate(${pg.rot}deg)` : undefined,
+                        }}
+                      />
+                    </div>
+                  )}
                   <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
                     Page {idx + 1}
                     {pg.rot ? ` · ${pg.rot}°` : ''}
@@ -1049,32 +1145,60 @@ export function PdfStudio({
                   pageRefs.current[idx] = el;
                 }}
                 onClick={() => setActivePageIdx(idx)}
-                className={`relative w-full max-w-xl bg-light-surface-container-lowest text-light-on-surface rounded-lg shadow-e2 border p-6 sm:p-8 flex flex-col gap-4 transition-all duration-150 ${
+                className={`relative w-full max-w-2xl bg-white text-light-on-surface rounded-lg shadow-e2 border overflow-hidden flex flex-col transition-all duration-150 ${
+                  pg.renderedImage ? 'p-0' : 'p-6 sm:p-8 gap-4'
+                } ${
                   idx === safeActiveIdx
-                    ? 'border-light-primary/60 dark:border-dark-primary/60'
+                    ? 'border-light-primary/70 dark:border-dark-primary/70'
                     : 'border-light-outline-variant'
                 }`}
                 style={{
                   transform: pg.rot ? `rotate(${pg.rot}deg)` : undefined,
                 }}
               >
-                {/* Page Header */}
-                <div className="flex items-center justify-between border-b border-light-outline-variant pb-2 font-mono text-[11px] text-light-on-surface-variant tabular-nums">
-                  <span>
-                    PDF · Page {idx + 1} of {pages.length}
-                  </span>
-                  <span>A4 Portrait</span>
-                </div>
+                {/* Page Header for blank authored pages only */}
+                {!pg.renderedImage && (
+                  <div className="flex items-center justify-between border-b border-light-outline-variant pb-2 font-mono text-[11px] text-light-on-surface-variant tabular-nums">
+                    <span>
+                      PDF · Page {idx + 1} of {pages.length}
+                    </span>
+                    <span>A4 Portrait</span>
+                  </div>
+                )}
+
+                {/* Original Rendered PDF Page (preserves 100% of text, colors, fonts & layout) */}
+                {pg.renderedImage && (
+                  <img
+                    src={pg.renderedImage}
+                    alt={`Page ${idx + 1}`}
+                    className="w-full h-auto block select-none"
+                    draggable={false}
+                  />
+                )}
 
                 {/* Optional Watermark */}
                 {pg.watermark && (
-                  <div className="self-end font-mono text-[11px] tracking-wider px-2 py-0.5 rounded bg-light-surface-container text-light-on-surface-variant">
+                  <div
+                    className={`font-mono text-[11px] tracking-wider px-2.5 py-1 rounded bg-white/85 border border-light-outline-variant text-light-on-surface-variant ${
+                      pg.renderedImage ? 'absolute top-3 right-3 z-20' : 'self-end'
+                    }`}
+                  >
                     CONFIDENTIAL
                   </div>
                 )}
 
-                {/* Freehand Drawing Overlay */}
-                <div className="relative flex flex-col gap-4 min-h-[340px]">
+                {/* Freehand Drawing Overlay + Editable Blocks / Annotations */}
+                <div
+                  className={
+                    pg.renderedImage
+                      ? `absolute inset-0 flex flex-col justify-end gap-2 p-4 ${
+                          pg.blocks.length === 0 && activeTool !== 'draw'
+                            ? 'pointer-events-none'
+                            : 'pointer-events-auto'
+                        }`
+                      : 'relative flex flex-col gap-4 min-h-[340px]'
+                  }
+                >
                   {(pg.drawings.length > 0 || activeTool === 'draw') && (
                     <svg
                       onPointerDown={(e) => handleCanvasPointerDown(idx, e)}
@@ -1385,7 +1509,7 @@ export function PdfStudio({
                 Cloud Metadata
               </span>
               <span className="font-mono text-[11px] text-light-on-surface dark:text-dark-on-surface">
-                {storageMode === 'supabase' ? 'Supabase Private' : 'IndexedDB Local'}
+                {storageMode === 'supabase' ? 'Supabase Private' : 'Firebase Cloud'}
               </span>
             </div>
             {autosaveTimestamp && (
@@ -1394,7 +1518,7 @@ export function PdfStudio({
                   Autosave
                 </span>
                 <span className="font-mono text-[11px] text-light-success dark:text-dark-success">
-                  Synced locally
+                  Draft saved
                 </span>
               </div>
             )}
@@ -1607,6 +1731,52 @@ export function PdfStudio({
                 className="px-4 py-1.5 rounded-lg bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container text-xs font-medium cursor-pointer"
               >
                 Enable Lock
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Document Confirmation Modal */}
+      {showDeleteDocConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-sm rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant shadow-e2 p-5 flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-headline text-base font-semibold text-light-on-surface dark:text-dark-on-surface">
+                Delete Document?
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowDeleteDocConfirm(false)}
+                aria-label="Close dialog"
+                className="text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant leading-relaxed">
+              This removes <span className="font-medium text-light-on-surface dark:text-dark-on-surface">{documentName}</span> from PDF Studio and clears its local workspace copy.
+            </p>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowDeleteDocConfirm(false)}
+                className="px-3 py-1.5 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium text-light-on-surface dark:text-dark-on-surface cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowDeleteDocConfirm(false);
+                  setUndoStack([]);
+                  setRedoStack([]);
+                  setActivePageIdx(0);
+                  onDeleteActiveDocument();
+                }}
+                className="px-4 py-1.5 rounded-lg bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error text-xs font-medium cursor-pointer"
+              >
+                Delete Document
               </button>
             </div>
           </div>
