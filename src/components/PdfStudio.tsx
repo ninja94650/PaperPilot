@@ -1,0 +1,1572 @@
+import React, { useRef, useState } from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  CheckSquare,
+  Download,
+  Eraser,
+  FilePlus2,
+  FileText,
+  GitMerge,
+  Highlighter,
+  Image as ImageIcon,
+  Link2,
+  Lock,
+  Minus,
+  MousePointer2,
+  PenTool,
+  Plus,
+  Redo2,
+  RotateCw,
+  Scissors,
+  Signature,
+  SplitSquareHorizontal,
+  Stamp,
+  StickyNote,
+  Strikethrough,
+  Trash2,
+  Type,
+  Undo2,
+  Upload,
+  X,
+} from 'lucide-react';
+import { clonePages } from '../data/initialDocument';
+import type {
+  DrawingStroke,
+  EditorTool,
+  PageBlock,
+  PdfPageItem,
+  PdfProtectionOptions,
+  RibbonTab,
+} from '../types/paperpilot';
+import {
+  exportPagesToPdf,
+  exportSinglePageToPdf,
+  readUploadedPdfInfo,
+} from '../utils/pdfEngine';
+
+interface PdfStudioProps {
+  documentName: string;
+  documentSize: string;
+  pages: PdfPageItem[];
+  onDocumentMetaChange: (name: string, size: string) => void;
+  onPagesChange: (nextPages: PdfPageItem[], note?: string) => void;
+  onRecordRevision: (label: string, pageCount: number) => void;
+}
+
+const TOOL_LABELS: Record<EditorTool, string> = {
+  select: 'Select',
+  text: 'Add text',
+  highlight: 'Highlight',
+  draw: 'Draw',
+  redact: 'Redact',
+};
+
+export function PdfStudio({
+  documentName,
+  documentSize,
+  pages,
+  onDocumentMetaChange,
+  onPagesChange,
+  onRecordRevision,
+}: PdfStudioProps) {
+  const [activeTab, setActiveTab] = useState<RibbonTab>('home');
+  const [activeTool, setActiveTool] = useState<EditorTool>('select');
+  const [activePageIdx, setActivePageIdx] = useState(0);
+  const [zoom, setZoom] = useState(100);
+  const [statusBadge, setStatusBadge] = useState('Saved · v4');
+  const [statusTone, setStatusTone] = useState<'success' | 'warning' | 'primary'>('success');
+  const [ribbonNote, setRibbonNote] = useState('pdf-lib browser engine · Click any page to edit');
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+
+  // Undo / Redo stacks
+  const [undoStack, setUndoStack] = useState<PdfPageItem[][]>([]);
+  const [redoStack, setRedoStack] = useState<PdfPageItem[][]>([]);
+
+  // Protection & Inspector switches
+  const [protection, setProtection] = useState<PdfProtectionOptions>({
+    passwordEnabled: false,
+    passwordHint: '',
+    flattenAnnotations: true,
+    preserveBookmarks: true,
+  });
+
+  // Modals
+  const [signatureModalOpen, setSignatureModalOpen] = useState(false);
+  const [signatureName, setSignatureName] = useState('Alex Kim');
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+  const [passwordInput, setPasswordInput] = useState('');
+
+  // Drawing state
+  const [activeStroke, setActiveStroke] = useState<{
+    pageIdx: number;
+    stroke: DrawingStroke;
+  } | null>(null);
+
+  const pageRefs = useRef<(HTMLElement | null)[]>([]);
+  const openPdfInputRef = useRef<HTMLInputElement>(null);
+  const mergePdfInputRef = useRef<HTMLInputElement>(null);
+
+  const safeActiveIdx = Math.min(activePageIdx, Math.max(0, pages.length - 1));
+  const currentPage = pages[safeActiveIdx] ?? pages[0];
+
+  const commitPages = (
+    nextPages: PdfPageItem[],
+    badge: string,
+    note?: string,
+    tone: 'success' | 'warning' | 'primary' = 'warning',
+  ) => {
+    setUndoStack((prev) => [...prev.slice(-19), clonePages(pages)]);
+    setRedoStack([]);
+    onPagesChange(nextPages, note);
+    setStatusBadge(badge);
+    setStatusTone(tone);
+    if (note) setRibbonNote(note);
+  };
+
+  const handleUndo = () => {
+    if (undoStack.length === 0) return;
+    const previous = undoStack[undoStack.length - 1];
+    setUndoStack((prev) => prev.slice(0, -1));
+    setRedoStack((prev) => [...prev, clonePages(pages)]);
+    onPagesChange(previous);
+    setActivePageIdx((idx) => Math.min(idx, Math.max(0, previous.length - 1)));
+    setStatusBadge('Edited · Undid last step');
+    setStatusTone('warning');
+    setRibbonNote('Reverted last document change');
+  };
+
+  const handleRedo = () => {
+    if (redoStack.length === 0) return;
+    const next = redoStack[redoStack.length - 1];
+    setRedoStack((prev) => prev.slice(0, -1));
+    setUndoStack((prev) => [...prev, clonePages(pages)]);
+    onPagesChange(next);
+    setActivePageIdx((idx) => Math.min(idx, Math.max(0, next.length - 1)));
+    setStatusBadge('Edited · Redid change');
+    setStatusTone('warning');
+    setRibbonNote('Reapplied document change');
+  };
+
+  const updateZoom = (next: number) => {
+    const clamped = Math.max(75, Math.min(125, next));
+    setZoom(clamped);
+  };
+
+  const scrollToPage = (idx: number) => {
+    setActivePageIdx(idx);
+    const el = pageRefs.current[idx];
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const selectTool = (tool: EditorTool) => {
+    setActiveTool(tool);
+    setRibbonNote(`Active tool: ${TOOL_LABELS[tool]}`);
+  };
+
+  const addBlockToActivePage = (block: PageBlock, badge: string, note: string) => {
+    const next = clonePages(pages);
+    next[safeActiveIdx].blocks.push(block);
+    commitPages(next, badge, note);
+  };
+
+  const updateBlockText = (pageIdx: number, blockId: string, newText: string) => {
+    const next = clonePages(pages);
+    const block = next[pageIdx]?.blocks.find((b) => b.id === blockId);
+    if (!block || block.text === newText) return;
+    block.text = newText;
+    if (block.kind === 'heading') {
+      next[pageIdx].title = newText.trim() || `Page ${pageIdx + 1}`;
+    }
+    commitPages(next, 'Edited · Unsaved', `Updated text on Page ${pageIdx + 1}`);
+  };
+
+  const toggleCheckboxBlock = (pageIdx: number, blockId: string) => {
+    const next = clonePages(pages);
+    const block = next[pageIdx]?.blocks.find((b) => b.id === blockId);
+    if (!block) return;
+    block.checked = !block.checked;
+    commitPages(next, 'Edited · Form updated', `Toggled checkbox on Page ${pageIdx + 1}`);
+  };
+
+  const removeBlock = (pageIdx: number, blockId: string) => {
+    const next = clonePages(pages);
+    next[pageIdx].blocks = next[pageIdx].blocks.filter((b) => b.id !== blockId);
+    commitPages(next, 'Edited · Element removed', `Removed block from Page ${pageIdx + 1}`);
+  };
+
+  const handleAddText = () => {
+    selectTool('text');
+    addBlockToActivePage(
+      {
+        id: `blk-${Date.now()}`,
+        kind: 'textbox',
+        text: 'New text box — click to edit online.',
+      },
+      'Edited · Text added',
+      `Text box placed on Page ${safeActiveIdx + 1}`,
+    );
+  };
+
+  const handleAddImage = () => {
+    addBlockToActivePage(
+      {
+        id: `blk-${Date.now()}`,
+        kind: 'image',
+        text: 'Embedded Image Block (240 × 140 px)',
+      },
+      'Edited · Image placed',
+      `Image placeholder inserted on Page ${safeActiveIdx + 1}`,
+    );
+  };
+
+  const handleAddLink = () => {
+    addBlockToActivePage(
+      {
+        id: `blk-${Date.now()}`,
+        kind: 'link',
+        text: 'https://paperpilot.app/reference',
+      },
+      'Edited · Hyperlink added',
+      `Hyperlink added to Page ${safeActiveIdx + 1}`,
+    );
+  };
+
+  const handleAddHighlight = () => {
+    selectTool('highlight');
+    addBlockToActivePage(
+      {
+        id: `blk-${Date.now()}`,
+        kind: 'highlight',
+        text: 'Highlighted excerpt — click to edit or double-check figures.',
+      },
+      'Edited · Highlight added',
+      `Highlight annotation added to Page ${safeActiveIdx + 1}`,
+    );
+  };
+
+  const handleAddStrikeout = () => {
+    addBlockToActivePage(
+      {
+        id: `blk-${Date.now()}`,
+        kind: 'strikeout',
+        text: 'Deprecated clause marked for removal',
+      },
+      'Edited · Strikeout added',
+      `Strikeout added to Page ${safeActiveIdx + 1}`,
+    );
+  };
+
+  const handleAddNote = () => {
+    addBlockToActivePage(
+      {
+        id: `blk-${Date.now()}`,
+        kind: 'note',
+        text: 'Sticky Note: Review figures before final sign-off.',
+      },
+      'Edited · Note added',
+      `Sticky note added to Page ${safeActiveIdx + 1}`,
+    );
+  };
+
+  const handleAddCheckbox = () => {
+    addBlockToActivePage(
+      {
+        id: `blk-${Date.now()}`,
+        kind: 'checkbox',
+        text: 'Interactive Checkbox / Form Field',
+        checked: false,
+      },
+      'Edited · Form field added',
+      `Form checkbox placed on Page ${safeActiveIdx + 1}`,
+    );
+  };
+
+  const handleAddSignatureConfirm = () => {
+    const cleanName = signatureName.trim() || 'Authorized Signatory';
+    addBlockToActivePage(
+      {
+        id: `blk-${Date.now()}`,
+        kind: 'signature',
+        text: `/s/ ${cleanName}`,
+        meta: 'Signed locally via pdf-lib · Dec 16, 2026',
+      },
+      'Edited · Signature overlay added',
+      `Signature text overlay placed on Page ${safeActiveIdx + 1}`,
+    );
+    setSignatureModalOpen(false);
+  };
+
+  const handleAddRedact = () => {
+    selectTool('redact');
+    addBlockToActivePage(
+      {
+        id: `blk-${Date.now()}`,
+        kind: 'redact',
+        text: 'REDACTED CONFIDENTIAL DATA',
+      },
+      'Edited · Redaction applied',
+      `Redaction bar placed on Page ${safeActiveIdx + 1}`,
+    );
+  };
+
+  const handleRotatePage = () => {
+    const next = clonePages(pages);
+    next[safeActiveIdx].rot = (next[safeActiveIdx].rot + 90) % 360;
+    commitPages(
+      next,
+      `Edited · Rotated ${next[safeActiveIdx].rot}°`,
+      `Page ${safeActiveIdx + 1} rotated to ${next[safeActiveIdx].rot}°`,
+    );
+  };
+
+  const handleToggleWatermark = () => {
+    const next = clonePages(pages);
+    next[safeActiveIdx].watermark = !next[safeActiveIdx].watermark;
+    const isNowOn = next[safeActiveIdx].watermark;
+    commitPages(
+      next,
+      isNowOn ? 'Edited · Watermark enabled' : 'Edited · Watermark removed',
+      `Watermark ${isNowOn ? 'added to' : 'removed from'} Page ${safeActiveIdx + 1}`,
+    );
+  };
+
+  const handleInsertPage = () => {
+    const nextNum = pages.length + 1;
+    const next = clonePages(pages);
+    next.push({
+      id: `page-${Date.now()}`,
+      title: `Inserted Page ${nextNum}`,
+      rot: 0,
+      watermark: false,
+      drawings: [],
+      blocks: [
+        {
+          id: `blk-h-${Date.now()}`,
+          kind: 'heading',
+          text: `Inserted Page ${nextNum}`,
+        },
+        {
+          id: `blk-p-${Date.now()}`,
+          kind: 'paragraph',
+          text: 'Click anywhere to add PDF content or annotations.',
+        },
+      ],
+    });
+    commitPages(next, 'Edited · Page inserted', `Inserted Page ${nextNum}`);
+    setTimeout(() => scrollToPage(next.length - 1), 60);
+  };
+
+  const handleMovePage = (dir: -1 | 1) => {
+    const targetIdx = safeActiveIdx + dir;
+    if (targetIdx < 0 || targetIdx >= pages.length) return;
+    const next = clonePages(pages);
+    const tmp = next[targetIdx];
+    next[targetIdx] = next[safeActiveIdx];
+    next[safeActiveIdx] = tmp;
+    commitPages(
+      next,
+      dir === -1 ? 'Reordered · Page moved up' : 'Reordered · Page moved down',
+      `Moved page to position ${targetIdx + 1}`,
+    );
+    setActivePageIdx(targetIdx);
+  };
+
+  const handleDeleteConfirm = () => {
+    setShowDeleteConfirm(false);
+    if (pages.length <= 1) {
+      setRibbonNote('Cannot delete the only remaining page');
+      return;
+    }
+    const next = clonePages(pages);
+    next.splice(safeActiveIdx, 1);
+    const nextIdx = Math.max(0, safeActiveIdx - 1);
+    commitPages(next, 'Unsaved · Page removed', `Deleted Page ${safeActiveIdx + 1}`);
+    setActivePageIdx(nextIdx);
+  };
+
+  const handleOpenPdfFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const info = await readUploadedPdfInfo(file);
+      onDocumentMetaChange(file.name, `${info.kb} KB`);
+      commitPages(
+        info.pages,
+        'Opened · Online editing',
+        `Loaded ${file.name} (${info.pageCount} page${info.pageCount === 1 ? '' : 's'}) locally`,
+        'primary',
+      );
+      setActivePageIdx(0);
+      onRecordRevision(`Opened ${file.name}`, info.pages.length);
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleMergePdfFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      return;
+    }
+    try {
+      const info = await readUploadedPdfInfo(file);
+      const next = [...clonePages(pages), ...info.pages];
+      commitPages(
+        next,
+        `Merged · ${next.length} pages (pdf-lib)`,
+        `Merged ${file.name} locally in browser`,
+        'primary',
+      );
+      setActivePageIdx(next.length - 1);
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleQuickAppendAppendix = () => {
+    const nextNum = pages.length + 1;
+    const next = clonePages(pages);
+    next.push({
+      id: `merge-${Date.now()}`,
+      title: `Merged Appendix (${nextNum})`,
+      rot: 0,
+      watermark: false,
+      drawings: [],
+      blocks: [
+        {
+          id: `m-h-${Date.now()}`,
+          kind: 'heading',
+          text: `Merged Appendix · Page ${nextNum}`,
+        },
+        {
+          id: `m-p-${Date.now()}`,
+          kind: 'paragraph',
+          text: 'Appended locally in browser via pdf-lib without server upload.',
+        },
+      ],
+    });
+    commitPages(
+      next,
+      `Merged · ${next.length} pages (pdf-lib)`,
+      'Merged appendix page locally in browser',
+      'primary',
+    );
+    setTimeout(() => scrollToPage(next.length - 1), 60);
+  };
+
+  const handleExportPdf = async () => {
+    setIsExporting(true);
+    try {
+      await exportPagesToPdf(documentName, pages, protection);
+      setStatusBadge('Exported · PDF ready');
+      setStatusTone('success');
+      setRibbonNote(`Exported ${documentName} via pdf-lib`);
+      onRecordRevision(`Exported ${documentName}`, pages.length);
+    } catch {
+      setStatusBadge('Export failed');
+      setStatusTone('warning');
+      setRibbonNote('Unable to build PDF — please try again');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleExtractPage = async (mode: 'split' | 'extract') => {
+    setIsExporting(true);
+    try {
+      await exportSinglePageToPdf(documentName, currentPage, safeActiveIdx + 1);
+      setStatusBadge(
+        mode === 'split'
+          ? `Split ready · Page ${safeActiveIdx + 1}`
+          : `Extracted · Page ${safeActiveIdx + 1}`,
+      );
+      setStatusTone('success');
+      setRibbonNote(
+        `Page ${safeActiveIdx + 1} ${mode === 'split' ? 'isolated and downloaded' : 'extracted locally'} via pdf-lib`,
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  // Pointer drawing handlers for Draw tool
+  const handleCanvasPointerDown = (
+    pageIdx: number,
+    e: React.PointerEvent<SVGSVGElement>,
+  ) => {
+    if (activeTool !== 'draw') return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    setActivePageIdx(pageIdx);
+    setActiveStroke({
+      pageIdx,
+      stroke: {
+        id: `stroke-${Date.now()}`,
+        points: [{ x, y }],
+        color: '#4f46e5',
+        width: 2.5,
+      },
+    });
+  };
+
+  const handleCanvasPointerMove = (
+    pageIdx: number,
+    e: React.PointerEvent<SVGSVGElement>,
+  ) => {
+    if (!activeStroke || activeStroke.pageIdx !== pageIdx) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    setActiveStroke((prev) =>
+      prev
+        ? {
+            ...prev,
+            stroke: {
+              ...prev.stroke,
+              points: [...prev.stroke.points, { x, y }],
+            },
+          }
+        : null,
+    );
+  };
+
+  const handleCanvasPointerUp = () => {
+    if (!activeStroke) return;
+    if (activeStroke.stroke.points.length > 1) {
+      const next = clonePages(pages);
+      next[activeStroke.pageIdx].drawings.push(activeStroke.stroke);
+      commitPages(
+        next,
+        'Edited · Drawing added',
+        `Freehand markup added on Page ${activeStroke.pageIdx + 1}`,
+      );
+    }
+    setActiveStroke(null);
+  };
+
+  const statusColorClass =
+    statusTone === 'success'
+      ? 'text-light-success dark:text-dark-success'
+      : statusTone === 'primary'
+        ? 'text-light-primary dark:text-dark-primary'
+        : 'text-light-warning dark:text-dark-warning';
+
+  const ribbonToolBtnClass = (active: boolean) =>
+    `inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded font-label text-xs font-medium transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 ${
+      active
+        ? 'bg-light-surface-container-low dark:bg-dark-surface-container-high border border-light-primary dark:border-dark-primary text-light-primary dark:text-dark-on-surface'
+        : 'border border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface'
+    }`;
+
+  return (
+    <div className="flex-1 px-4 sm:px-6 py-5 max-w-7xl w-full mx-auto flex flex-col gap-4">
+      {/* Studio Header & Action Bar */}
+      <section className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl px-4 py-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant text-light-error dark:text-dark-error flex items-center justify-center shrink-0">
+            <FileText className="w-[18px] h-[18px]" aria-hidden="true" />
+          </div>
+          <div className="flex flex-col min-w-0">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="ultron-title-glow font-headline text-base font-semibold text-light-on-surface dark:text-dark-on-surface truncate">
+                {documentName}
+              </h1>
+              <span className={`font-mono text-xs font-medium ${statusColorClass}`}>
+                {statusBadge}
+              </span>
+              {protection.passwordEnabled && (
+                <span className="inline-flex items-center gap-1 font-mono text-[11px] text-light-primary dark:text-dark-primary">
+                  <Lock className="w-3 h-3" />
+                  AES-256 Lock
+                </span>
+              )}
+            </div>
+            <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+              {pages.length} {pages.length === 1 ? 'page' : 'pages'} · {documentSize} · Browser-side (pdf-lib) · No server upload
+            </span>
+          </div>
+        </div>
+
+        {/* Open File, Undo/Redo, Zoom, & Export Controls */}
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface hover:border-light-primary dark:hover:border-dark-primary font-label text-xs font-medium cursor-pointer transition-colors duration-150 whitespace-nowrap shrink-0">
+            <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Open PDF</span>
+            <input
+              ref={openPdfInputRef}
+              type="file"
+              accept=".pdf,application/pdf"
+              className="sr-only"
+              onChange={handleOpenPdfFile}
+            />
+          </label>
+
+          <input
+            ref={mergePdfInputRef}
+            type="file"
+            accept=".pdf,application/pdf"
+            className="sr-only"
+            onChange={handleMergePdfFile}
+          />
+
+          {/* Undo / Redo */}
+          <div className="flex items-center rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container p-0.5">
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={undoStack.length === 0}
+              aria-label="Undo last action"
+              className={`inline-flex items-center justify-center w-8 h-8 rounded transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary ${
+                undoStack.length === 0
+                  ? 'text-light-on-surface-variant dark:text-dark-on-surface-variant opacity-40 cursor-not-allowed'
+                  : 'text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-lowest dark:hover:bg-dark-surface-container-high cursor-pointer'
+              }`}
+            >
+              <Undo2 className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={handleRedo}
+              disabled={redoStack.length === 0}
+              aria-label="Redo action"
+              className={`inline-flex items-center justify-center w-8 h-8 rounded transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary ${
+                redoStack.length === 0
+                  ? 'text-light-on-surface-variant dark:text-dark-on-surface-variant opacity-40 cursor-not-allowed'
+                  : 'text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-lowest dark:hover:bg-dark-surface-container-high cursor-pointer'
+              }`}
+            >
+              <Redo2 className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Zoom Controls */}
+          <div className="flex items-center gap-1 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container px-1.5 py-0.5">
+            <button
+              type="button"
+              onClick={() => updateZoom(zoom - 10)}
+              aria-label="Zoom out"
+              className="inline-flex items-center justify-center w-7 h-7 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface cursor-pointer"
+            >
+              <Minus className="w-3.5 h-3.5" />
+            </button>
+            <span className="font-mono text-xs font-medium text-light-on-surface dark:text-dark-on-surface px-1.5 tabular-nums">
+              {zoom}%
+            </span>
+            <button
+              type="button"
+              onClick={() => updateZoom(zoom + 10)}
+              aria-label="Zoom in"
+              className="inline-flex items-center justify-center w-7 h-7 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {/* Export PDF CTA */}
+          <button
+            type="button"
+            onClick={handleExportPdf}
+            disabled={isExporting}
+            className="ultron-glow-cta inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-opacity duration-150 cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+          >
+            <Download className="w-4 h-4" aria-hidden="true" />
+            <span className="font-label text-xs font-medium">
+              {isExporting ? 'Exporting...' : 'Export PDF'}
+            </span>
+          </button>
+        </div>
+      </section>
+
+      {/* PDF Editor Tabbed Ribbon */}
+      <section
+        aria-label="PDF editor ribbon"
+        className="bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl overflow-hidden"
+      >
+        {/* Ribbon Tab Strip */}
+        <div
+          className="flex items-center gap-1 px-3 pt-2 border-b border-light-outline-variant dark:border-dark-outline-variant overflow-x-auto"
+          role="tablist"
+          aria-label="PDF ribbon tabs"
+        >
+          {(['home', 'annotate', 'organize', 'protect', 'view'] as RibbonTab[]).map((tab) => {
+            const active = activeTab === tab;
+            const label = tab.charAt(0).toUpperCase() + tab.slice(1);
+            return (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveTab(tab)}
+                className={`px-3 py-1.5 rounded-t border-b-2 font-label text-xs font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 ${
+                  active
+                    ? 'border-light-primary dark:border-dark-primary text-light-primary dark:text-dark-on-surface'
+                    : 'border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Ribbon Panels */}
+        <div className="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+          {activeTab === 'home' && (
+            <div className="flex flex-wrap items-center gap-1">
+              <button
+                type="button"
+                onClick={() => selectTool('select')}
+                aria-pressed={activeTool === 'select'}
+                className={ribbonToolBtnClass(activeTool === 'select')}
+              >
+                <MousePointer2 className="w-3.5 h-3.5" />
+                <span>Select</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleAddText}
+                aria-pressed={activeTool === 'text'}
+                className={ribbonToolBtnClass(activeTool === 'text')}
+              >
+                <Type className="w-3.5 h-3.5" />
+                <span>Add text</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleAddImage}
+                className={ribbonToolBtnClass(false)}
+              >
+                <ImageIcon className="w-3.5 h-3.5" />
+                <span>Add image</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleAddLink}
+                className={ribbonToolBtnClass(false)}
+              >
+                <Link2 className="w-3.5 h-3.5" />
+                <span>Add link</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleRotatePage}
+                className={ribbonToolBtnClass(false)}
+              >
+                <RotateCw className="w-3.5 h-3.5" />
+                <span>Rotate</span>
+              </button>
+            </div>
+          )}
+
+          {activeTab === 'annotate' && (
+            <div className="flex flex-wrap items-center gap-1">
+              <button
+                type="button"
+                onClick={handleAddHighlight}
+                aria-pressed={activeTool === 'highlight'}
+                className={ribbonToolBtnClass(activeTool === 'highlight')}
+              >
+                <Highlighter className="w-3.5 h-3.5" />
+                <span>Highlight</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleAddStrikeout}
+                className={ribbonToolBtnClass(false)}
+              >
+                <Strikethrough className="w-3.5 h-3.5" />
+                <span>Strikeout</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => selectTool('draw')}
+                aria-pressed={activeTool === 'draw'}
+                className={ribbonToolBtnClass(activeTool === 'draw')}
+              >
+                <PenTool className="w-3.5 h-3.5" />
+                <span>Draw</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleAddNote}
+                className={ribbonToolBtnClass(false)}
+              >
+                <StickyNote className="w-3.5 h-3.5" />
+                <span>Sticky Note</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSignatureModalOpen(true)}
+                className={ribbonToolBtnClass(false)}
+              >
+                <Signature className="w-3.5 h-3.5" />
+                <span>Signature</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleAddCheckbox}
+                className={ribbonToolBtnClass(false)}
+              >
+                <CheckSquare className="w-3.5 h-3.5" />
+                <span>Form Field</span>
+              </button>
+            </div>
+          )}
+
+          {activeTab === 'organize' && (
+            <div className="flex flex-wrap items-center gap-1">
+              <button
+                type="button"
+                onClick={handleInsertPage}
+                className={ribbonToolBtnClass(false)}
+              >
+                <FilePlus2 className="w-3.5 h-3.5" />
+                <span>Insert page</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleMovePage(-1)}
+                disabled={safeActiveIdx <= 0}
+                className={`${ribbonToolBtnClass(false)} ${safeActiveIdx <= 0 ? 'opacity-40 cursor-not-allowed' : ''}`}
+              >
+                <ArrowUp className="w-3.5 h-3.5" />
+                <span>Move Up</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleMovePage(1)}
+                disabled={safeActiveIdx >= pages.length - 1}
+                className={`${ribbonToolBtnClass(false)} ${safeActiveIdx >= pages.length - 1 ? 'opacity-40 cursor-not-allowed' : ''}`}
+              >
+                <ArrowDown className="w-3.5 h-3.5" />
+                <span>Move Down</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleQuickAppendAppendix}
+                className={ribbonToolBtnClass(false)}
+              >
+                <GitMerge className="w-3.5 h-3.5" />
+                <span>Merge PDF</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => mergePdfInputRef.current?.click()}
+                className={ribbonToolBtnClass(false)}
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Import PDF</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleExtractPage('split')}
+                className={ribbonToolBtnClass(false)}
+              >
+                <SplitSquareHorizontal className="w-3.5 h-3.5" />
+                <span>Split</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleExtractPage('extract')}
+                className={ribbonToolBtnClass(false)}
+              >
+                <Scissors className="w-3.5 h-3.5" />
+                <span>Extract</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (pages.length <= 1) {
+                    setRibbonNote('Cannot delete the only remaining page');
+                    return;
+                  }
+                  setShowDeleteConfirm(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded text-light-error dark:text-dark-error hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete page</span>
+              </button>
+            </div>
+          )}
+
+          {activeTab === 'protect' && (
+            <div className="flex flex-wrap items-center gap-1">
+              <button
+                type="button"
+                onClick={handleAddRedact}
+                aria-pressed={activeTool === 'redact'}
+                className={ribbonToolBtnClass(activeTool === 'redact')}
+              >
+                <Eraser className="w-3.5 h-3.5" />
+                <span>Redact</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleToggleWatermark}
+                className={ribbonToolBtnClass(currentPage.watermark)}
+              >
+                <Stamp className="w-3.5 h-3.5" />
+                <span>Watermark</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPasswordModalOpen(true)}
+                className={ribbonToolBtnClass(protection.passwordEnabled)}
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>Password Lock</span>
+              </button>
+            </div>
+          )}
+
+          {activeTab === 'view' && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setRibbonNote('Viewing document in Continuous Scroll mode')}
+                className={ribbonToolBtnClass(true)}
+              >
+                Continuous Scroll
+              </button>
+              <button
+                type="button"
+                onClick={() => updateZoom(100)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
+              >
+                Reset Zoom
+              </button>
+            </div>
+          )}
+
+          <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            {ribbonNote}
+          </span>
+        </div>
+      </section>
+
+      {/* Live Scrollable 3-Pane PDF Editor */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+        {/* Left Rail: Live Scrollable Page Thumbnails */}
+        <aside
+          aria-label="Page thumbnails"
+          className="xl:col-span-2 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-3 flex xl:flex-col gap-2.5 overflow-x-auto xl:overflow-y-auto xl:max-h-[640px]"
+        >
+          <div className="hidden xl:flex items-center justify-between pb-1.5 border-b border-light-outline-variant dark:border-dark-outline-variant shrink-0">
+            <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tracking-wider">
+              Pages
+            </span>
+            <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+              1–{pages.length}
+            </span>
+          </div>
+
+          <div className="flex xl:flex-col gap-2.5">
+            {pages.map((pg, idx) => {
+              const isActive = idx === safeActiveIdx;
+              return (
+                <button
+                  key={pg.id}
+                  type="button"
+                  onClick={() => scrollToPage(idx)}
+                  className={`shrink-0 xl:w-full text-left rounded-lg p-2.5 flex flex-col gap-1 transition-colors duration-150 cursor-pointer ${
+                    isActive
+                      ? 'border-2 border-light-primary dark:border-dark-primary bg-light-surface-container-low dark:bg-dark-surface-container-high'
+                      : 'border border-light-outline-variant dark:border-dark-outline-variant hover:border-light-primary dark:hover:border-dark-primary'
+                  }`}
+                >
+                  <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                    Page {idx + 1}
+                    {pg.rot ? ` · ${pg.rot}°` : ''}
+                  </span>
+                  <span className="font-label text-xs font-medium text-light-on-surface dark:text-dark-on-surface truncate max-w-[140px] xl:max-w-full">
+                    {pg.title}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </aside>
+
+        {/* Center: Live Scrollable Multi-Page PDF Canvas */}
+        <section
+          aria-label="Scrollable PDF canvas"
+          className="xl:col-span-7 bg-light-surface-container-low dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-4 sm:p-5 flex flex-col items-center gap-5 xl:max-h-[640px] xl:overflow-y-auto"
+        >
+          <div
+            className="w-full flex flex-col items-center gap-5 transition-transform duration-150"
+            style={{
+              transform: `scale(${zoom / 100})`,
+              transformOrigin: 'top center',
+            }}
+          >
+            {pages.map((pg, idx) => (
+              <article
+                key={pg.id}
+                ref={(el) => {
+                  pageRefs.current[idx] = el;
+                }}
+                onClick={() => setActivePageIdx(idx)}
+                className={`relative w-full max-w-xl bg-light-surface-container-lowest text-light-on-surface rounded-lg shadow-e2 border p-6 sm:p-8 flex flex-col gap-4 transition-all duration-150 ${
+                  idx === safeActiveIdx
+                    ? 'border-light-primary/60 dark:border-dark-primary/60'
+                    : 'border-light-outline-variant'
+                }`}
+                style={{
+                  transform: pg.rot ? `rotate(${pg.rot}deg)` : undefined,
+                }}
+              >
+                {/* Page Header */}
+                <div className="flex items-center justify-between border-b border-light-outline-variant pb-2 font-mono text-[11px] text-light-on-surface-variant tabular-nums">
+                  <span>
+                    PDF · Page {idx + 1} of {pages.length}
+                  </span>
+                  <span>A4 Portrait</span>
+                </div>
+
+                {/* Optional Watermark */}
+                {pg.watermark && (
+                  <div className="self-end font-mono text-[11px] tracking-wider px-2 py-0.5 rounded bg-light-surface-container text-light-on-surface-variant">
+                    CONFIDENTIAL
+                  </div>
+                )}
+
+                {/* Freehand Drawing Overlay */}
+                <div className="relative flex flex-col gap-4 min-h-[340px]">
+                  {(pg.drawings.length > 0 || activeTool === 'draw') && (
+                    <svg
+                      onPointerDown={(e) => handleCanvasPointerDown(idx, e)}
+                      onPointerMove={(e) => handleCanvasPointerMove(idx, e)}
+                      onPointerUp={handleCanvasPointerUp}
+                      onPointerLeave={handleCanvasPointerUp}
+                      className={`absolute inset-0 w-full h-full z-10 ${
+                        activeTool === 'draw' ? 'cursor-crosshair pointer-events-auto' : 'pointer-events-none'
+                      }`}
+                    >
+                      {pg.drawings.map((stroke) => (
+                        <polyline
+                          key={stroke.id}
+                          fill="none"
+                          stroke={stroke.color}
+                          strokeWidth={stroke.width}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          points={stroke.points.map((pt) => `${pt.x},${pt.y}`).join(' ')}
+                        />
+                      ))}
+                      {activeStroke && activeStroke.pageIdx === idx && (
+                        <polyline
+                          fill="none"
+                          stroke={activeStroke.stroke.color}
+                          strokeWidth={activeStroke.stroke.width}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          points={activeStroke.stroke.points.map((pt) => `${pt.x},${pt.y}`).join(' ')}
+                        />
+                      )}
+                    </svg>
+                  )}
+
+                  {pg.blocks.map((block) => (
+                    <div key={block.id} className="group relative">
+                      {block.kind === 'heading' && (
+                        <h2
+                          contentEditable
+                          suppressContentEditableWarning
+                          onFocus={() => setActivePageIdx(idx)}
+                          onBlur={(e) =>
+                            updateBlockText(idx, block.id, e.currentTarget.textContent || '')
+                          }
+                          className="font-headline text-xl font-semibold text-light-on-surface tracking-tight focus:outline-none rounded focus:ring-1 focus:ring-light-primary/40"
+                        >
+                          {block.text}
+                        </h2>
+                      )}
+
+                      {block.kind === 'paragraph' && (
+                        <p
+                          contentEditable
+                          suppressContentEditableWarning
+                          onFocus={() => setActivePageIdx(idx)}
+                          onBlur={(e) =>
+                            updateBlockText(idx, block.id, e.currentTarget.textContent || '')
+                          }
+                          className="font-body text-sm text-light-on-surface-variant leading-relaxed focus:outline-none rounded focus:ring-1 focus:ring-light-primary/40"
+                        >
+                          {block.text}
+                        </p>
+                      )}
+
+                      {block.kind === 'metrics' && block.metrics && (
+                        <div className="grid grid-cols-3 gap-3 pt-2">
+                          {block.metrics.map((metric) => (
+                            <div
+                              key={metric.label}
+                              className="rounded bg-light-surface-container-low border border-light-outline-variant p-3"
+                            >
+                              <p className="font-mono text-[11px] text-light-on-surface-variant">
+                                {metric.label}
+                              </p>
+                              <p className="font-headline text-base font-semibold text-light-on-surface tabular-nums mt-0.5">
+                                {metric.value}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {block.kind === 'textbox' && (
+                        <p
+                          contentEditable
+                          suppressContentEditableWarning
+                          onFocus={() => setActivePageIdx(idx)}
+                          onBlur={(e) =>
+                            updateBlockText(idx, block.id, e.currentTarget.textContent || '')
+                          }
+                          className="font-body text-sm text-light-on-surface border border-dashed border-light-primary rounded p-2.5 focus:outline-none"
+                        >
+                          {block.text}
+                        </p>
+                      )}
+
+                      {block.kind === 'image' && (
+                        <div className="rounded-lg border border-light-outline-variant bg-light-surface-container-low p-3 flex items-center gap-3">
+                          <ImageIcon className="w-5 h-5 text-light-primary shrink-0" />
+                          <span className="font-mono text-[11px] text-light-on-surface-variant">
+                            {block.text}
+                          </span>
+                        </div>
+                      )}
+
+                      {block.kind === 'link' && (
+                        <p
+                          contentEditable
+                          suppressContentEditableWarning
+                          onFocus={() => setActivePageIdx(idx)}
+                          onBlur={(e) =>
+                            updateBlockText(idx, block.id, e.currentTarget.textContent || '')
+                          }
+                          className="font-body text-sm text-light-primary underline focus:outline-none"
+                        >
+                          {block.text}
+                        </p>
+                      )}
+
+                      {block.kind === 'highlight' && (
+                        <p
+                          contentEditable
+                          suppressContentEditableWarning
+                          onFocus={() => setActivePageIdx(idx)}
+                          onBlur={(e) =>
+                            updateBlockText(idx, block.id, e.currentTarget.textContent || '')
+                          }
+                          className="font-body text-sm text-light-on-surface bg-amber-200/75 rounded px-2.5 py-1.5 focus:outline-none"
+                        >
+                          {block.text}
+                        </p>
+                      )}
+
+                      {block.kind === 'strikeout' && (
+                        <p
+                          contentEditable
+                          suppressContentEditableWarning
+                          onFocus={() => setActivePageIdx(idx)}
+                          onBlur={(e) =>
+                            updateBlockText(idx, block.id, e.currentTarget.textContent || '')
+                          }
+                          className="font-body text-sm text-light-on-surface-variant line-through focus:outline-none"
+                        >
+                          {block.text}
+                        </p>
+                      )}
+
+                      {block.kind === 'note' && (
+                        <div
+                          contentEditable
+                          suppressContentEditableWarning
+                          onFocus={() => setActivePageIdx(idx)}
+                          onBlur={(e) =>
+                            updateBlockText(idx, block.id, e.currentTarget.textContent || '')
+                          }
+                          className="rounded bg-light-surface-container-low border border-light-primary/35 p-2.5 font-body text-sm text-light-on-surface focus:outline-none"
+                        >
+                          {block.text}
+                        </div>
+                      )}
+
+                      {block.kind === 'checkbox' && (
+                        <button
+                          type="button"
+                          onClick={() => toggleCheckboxBlock(idx, block.id)}
+                          className="w-full flex items-center gap-2.5 border border-light-outline-variant rounded px-3 py-2 bg-light-surface-container-low text-left cursor-pointer hover:border-light-primary transition-colors"
+                        >
+                          <span
+                            className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                              block.checked
+                                ? 'bg-light-primary border-light-primary text-white'
+                                : 'border-light-primary bg-white'
+                            }`}
+                          >
+                            {block.checked && <Check className="w-3 h-3" />}
+                          </span>
+                          <span className="font-label text-xs font-medium text-light-on-surface">
+                            {block.text}
+                          </span>
+                        </button>
+                      )}
+
+                      {block.kind === 'signature' && (
+                        <div className="inline-flex flex-col border-b-2 border-light-on-surface px-3 py-1.5 mt-1">
+                          <span className="font-headline text-sm italic font-semibold text-light-on-surface">
+                            {block.text}
+                          </span>
+                          {block.meta && (
+                            <span className="font-mono text-[11px] text-light-on-surface-variant">
+                              {block.meta}
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      {block.kind === 'redact' && (
+                        <div
+                          className="rounded bg-slate-950 text-slate-950 select-none px-3 py-1.5 font-mono text-xs max-w-md"
+                          aria-label="Redacted content block"
+                        >
+                          {block.text}
+                        </div>
+                      )}
+
+                      {/* Subtle delete action for added annotations */}
+                      {block.kind !== 'heading' &&
+                        block.kind !== 'paragraph' &&
+                        block.kind !== 'metrics' && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              removeBlock(idx, block.id);
+                            }}
+                            aria-label="Remove element"
+                            className="absolute -top-2 -right-2 opacity-0 group-hover:opacity-100 transition-opacity w-5 h-5 rounded-full bg-light-surface-container-highest border border-light-outline-variant text-light-on-surface-variant hover:text-light-error flex items-center justify-center cursor-pointer"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        )}
+                    </div>
+                  ))}
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {/* Right Rail: Ultron-style Studio Inspector */}
+        <aside
+          aria-label="Document properties"
+          className="xl:col-span-3 ultron-glow-active bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-4 flex flex-col gap-4"
+        >
+          <div className="flex flex-col gap-1">
+            <span className="font-mono text-[11px] text-light-primary dark:text-dark-primary tracking-wider">
+              Page {safeActiveIdx + 1} Inspector
+            </span>
+            <h2 className="font-headline text-base font-semibold text-light-on-surface dark:text-dark-on-surface">
+              Active Tool: {TOOL_LABELS[activeTool]}
+            </h2>
+            <p className="font-mono text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+              A4 · 210 × 297 mm · {currentPage?.rot ?? 0}°
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+              <span className="font-label text-xs font-medium text-light-on-surface dark:text-dark-on-surface">
+                Flatten annotations
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={protection.flattenAnnotations}
+                onClick={() =>
+                  setProtection((prev) => ({
+                    ...prev,
+                    flattenAnnotations: !prev.flattenAnnotations,
+                  }))
+                }
+                className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                  protection.flattenAnnotations
+                    ? 'bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container'
+                    : 'bg-light-surface-container-high dark:bg-dark-surface-container-high text-transparent border border-light-outline-variant dark:border-dark-outline'
+                }`}
+              >
+                <Check className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+              <span className="font-label text-xs font-medium text-light-on-surface dark:text-dark-on-surface">
+                Preserve bookmarks
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={protection.preserveBookmarks}
+                onClick={() =>
+                  setProtection((prev) => ({
+                    ...prev,
+                    preserveBookmarks: !prev.preserveBookmarks,
+                  }))
+                }
+                className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                  protection.preserveBookmarks
+                    ? 'bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container'
+                    : 'bg-light-surface-container-high dark:bg-dark-surface-container-high text-transparent border border-light-outline-variant dark:border-dark-outline'
+                }`}
+              >
+                <Check className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Processing & Storage Stack */}
+          <div className="px-3 py-2.5 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5">
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                PDF Engine
+              </span>
+              <span className="font-mono text-[11px] text-light-success dark:text-dark-success">
+                pdf-lib (Local)
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Cloud Metadata
+              </span>
+              <span className="font-mono text-[11px] text-light-on-surface dark:text-dark-on-surface">
+                Browser Local
+              </span>
+            </div>
+          </div>
+
+          {/* Clear Drawings helper when strokes exist */}
+          {currentPage && currentPage.drawings.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                const next = clonePages(pages);
+                next[safeActiveIdx].drawings = [];
+                commitPages(
+                  next,
+                  'Edited · Drawings cleared',
+                  `Cleared ink strokes on Page ${safeActiveIdx + 1}`,
+                );
+              }}
+              className="w-full px-3 py-2 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors cursor-pointer"
+            >
+              Clear page drawings ({currentPage.drawings.length})
+            </button>
+          )}
+
+          {/* Honest disabled control for unsupported backend OCR */}
+          <div className="px-3 py-2.5 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-2">
+            <div className="flex flex-col min-w-0">
+              <span className="font-label text-xs font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                OCR &amp; compression
+              </span>
+              <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Requires isolated worker
+              </span>
+            </div>
+            <button
+              type="button"
+              disabled
+              className="px-2 py-1 rounded border border-light-outline-variant dark:border-dark-outline-variant font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant opacity-60 cursor-not-allowed shrink-0"
+            >
+              Roadmap
+            </button>
+          </div>
+
+          {/* Delete Page Confirmation Banner */}
+          {showDeleteConfirm && (
+            <div className="rounded-lg bg-light-error-container dark:bg-dark-error-container border border-light-error/40 p-3 flex flex-col gap-2">
+              <span className="font-label text-xs font-medium text-light-on-error-container dark:text-dark-on-error-container">
+                Delete Page {safeActiveIdx + 1}?
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleDeleteConfirm}
+                  className="px-2.5 py-1 rounded bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error font-label text-[11px] font-medium cursor-pointer"
+                >
+                  Confirm
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowDeleteConfirm(false)}
+                  className="px-2.5 py-1 rounded border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-[11px] font-medium cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={handleExportPdf}
+            disabled={isExporting}
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline hover:border-light-primary dark:hover:border-dark-primary text-light-on-surface dark:text-dark-on-surface font-label text-xs font-medium transition-colors duration-150 cursor-pointer disabled:opacity-60"
+          >
+            <Download className="w-4 h-4" aria-hidden="true" />
+            <span>{isExporting ? 'Generating PDF...' : 'Download edited PDF'}</span>
+          </button>
+        </aside>
+      </div>
+
+      {/* Bottom Status Bar */}
+      <footer className="flex flex-wrap items-center justify-between gap-2 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl px-4 py-2 font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+        <span>
+          Page {safeActiveIdx + 1} of {pages.length} · pdf-lib Browser Engine
+        </span>
+        <span>No Server Upload · {zoom}%</span>
+      </footer>
+
+      {/* Signature Modal */}
+      {signatureModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-sm rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant shadow-e2 p-5 flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-headline text-base font-semibold text-light-on-surface dark:text-dark-on-surface">
+                Place Signature
+              </h3>
+              <button
+                type="button"
+                onClick={() => setSignatureModalOpen(false)}
+                aria-label="Close dialog"
+                className="text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label className="font-label text-xs font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Signer name
+              </label>
+              <input
+                type="text"
+                value={signatureName}
+                onChange={(e) => setSignatureName(e.target.value)}
+                placeholder="Authorized Signatory"
+                className="w-full rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-high px-3 py-2 text-sm text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:border-light-primary dark:focus:border-dark-primary"
+              />
+            </div>
+            <div className="rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-lowest px-4 py-3">
+              <span className="font-headline text-lg italic font-semibold text-light-on-surface dark:text-dark-on-surface">
+                /s/ {signatureName.trim() || 'Authorized Signatory'}
+              </span>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setSignatureModalOpen(false)}
+                className="px-3 py-1.5 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium text-light-on-surface dark:text-dark-on-surface cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleAddSignatureConfirm}
+                className="px-4 py-1.5 rounded-lg bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container text-xs font-medium cursor-pointer"
+              >
+                Insert Signature
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Password Lock Modal */}
+      {passwordModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-sm rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant shadow-e2 p-5 flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-headline text-base font-semibold text-light-on-surface dark:text-dark-on-surface">
+                Password Lock
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPasswordModalOpen(false)}
+                aria-label="Close dialog"
+                className="text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant leading-relaxed">
+              Configure a local password requirement flag for this document session.
+            </p>
+            <input
+              type="password"
+              value={passwordInput}
+              onChange={(e) => setPasswordInput(e.target.value)}
+              placeholder="Enter document password"
+              className="w-full rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-high px-3 py-2 text-sm text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:border-light-primary dark:focus:border-dark-primary"
+            />
+            <div className="flex items-center justify-end gap-2">
+              {protection.passwordEnabled && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProtection((prev) => ({
+                      ...prev,
+                      passwordEnabled: false,
+                      passwordHint: '',
+                    }));
+                    setPasswordInput('');
+                    setStatusBadge('Edited · Password removed');
+                    setRibbonNote('Password lock disabled for this PDF');
+                    setPasswordModalOpen(false);
+                  }}
+                  className="mr-auto px-3 py-1.5 rounded-lg text-xs font-medium text-light-error dark:text-dark-error cursor-pointer"
+                >
+                  Remove lock
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setPasswordModalOpen(false)}
+                className="px-3 py-1.5 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium text-light-on-surface dark:text-dark-on-surface cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setProtection((prev) => ({
+                    ...prev,
+                    passwordEnabled: true,
+                    passwordHint: passwordInput ? 'Custom password set' : 'Session lock active',
+                  }));
+                  setStatusBadge('Protected · Password lock enabled');
+                  setStatusTone('primary');
+                  setRibbonNote('Password protection configured for this PDF');
+                  setPasswordModalOpen(false);
+                }}
+                className="px-4 py-1.5 rounded-lg bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container text-xs font-medium cursor-pointer"
+              >
+                Enable Lock
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

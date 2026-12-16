@@ -1,0 +1,167 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Light theme tokens */
+  --color-light-primary: #3525cd;
+  --color-light-on-primary: #ffffff;
+  --color-light-primary-container: #4f46e5;
+  --color-light-on-primary-container: #dad7ff;
+  --color-light-secondary: #5d5b7d;
+  --color-light-on-secondary: #ffffff;
+  --color-light-secondary-container: #dad6fe;
+  --color-light-on-secondary-container: #5e5b7e;
+  --color-light-tertiary: #7e3000;
+  --color-light-on-tertiary: #ffffff;
+  --color-light-tertiary-container: #a44100;
+  --color-light-on-tertiary-container: #ffd2be;
+  --color-light-error: #ba1a1a;
+  --color-light-on-error: #ffffff;
+  --color-light-error-container: #ffdad6;
+  --color-light-on-error-container: #93000a;
+  --color-light-background: #faf8ff;
+  --color-light-on-background: #191b23;
+  --color-light-surface: #faf8ff;
+  --color-light-surface-dim: #d8d9e5;
+  --color-light-surface-bright: #faf8ff;
+  --color-light-surface-container-lowest: #ffffff;
+  --color-light-surface-container-low: #f2f3fe;
+  --color-light-surface-container: #ecedf9;
+  --color-light-surface-container-high: #e7e7f3;
+  --color-light-surface-container-highest: #e1e2ed;
+  --color-light-on-surface: #191b23;
+  --color-light-surface-variant: #e3e0f4;
+  --color-light-on-surface-variant: #464555;
+  --color-light-outline: #777587;
+  --color-light-outline-variant: #c7c4d8;
+  --color-light-inverse-surface: #2e3039;
+  --color-light-inverse-on-surface: #eff0fc;
+  --color-light-inverse-primary: #c3c0ff;
+  --color-light-shadow: #000000;
+  --color-light-scrim: #000000;
+  --color-light-success: #006d30;
+  --color-light-on-success: #ffffff;
+  --color-light-success-container: #95f8a7;
+  --color-light-on-success-container: #00210a;
+  --color-light-warning: #9b4500;
+  --color-light-on-warning: #ffffff;
+  --color-light-warning-container: #ffdbca;
+  --color-light-on-warning-container: #331200;
+
+  /* Dark theme tokens */
+  --color-dark-primary: #818cf8;
+  --color-dark-on-primary: #0b0d18;
+  --color-dark-primary-container: #4f46e5;
+  --color-dark-on-primary-container: #eef2ff;
+  --color-dark-secondary: #a5b4fc;
+  --color-dark-on-secondary: #121528;
+  --color-dark-secondary-container: #23283b;
+  --color-dark-on-secondary-container: #c7d2fe;
+  --color-dark-tertiary: #ffb695;
+  --color-dark-on-tertiary: #571f00;
+  --color-dark-tertiary-container: #a44100;
+  --color-dark-on-tertiary-container: #ffd2be;
+  --color-dark-error: #f87171;
+  --color-dark-on-error: #450a0a;
+  --color-dark-error-container: #7f1d1d;
+  --color-dark-on-error-container: #fee2e2;
+  --color-dark-background: #090a10;
+  --color-dark-on-background: #f3f4f8;
+  --color-dark-surface: #090a10;
+  --color-dark-surface-dim: #07080d;
+  --color-dark-surface-bright: #23283b;
+  --color-dark-surface-container-lowest: #07080d;
+  --color-dark-surface-container-low: #10121b;
+  --color-dark-surface-container: #141722;
+  --color-dark-surface-container-high: #1b1f2e;
+  --color-dark-surface-container-highest: #23283b;
+  --color-dark-on-surface: #f3f4f8;
+  --color-dark-surface-variant: #25293a;
+  --color-dark-on-surface-variant: #949ab0;
+  --color-dark-outline: #555b73;
+  --color-dark-outline-variant: #25293a;
+  --color-dark-inverse-surface: #f3f4f8;
+  --color-dark-inverse-on-surface: #141722;
+  --color-dark-inverse-primary: #4f46e5;
+  --color-dark-shadow: #000000;
+  --color-dark-scrim: #000000;
+  --color-dark-success: #4ade80;
+  --color-dark-on-success: #052e16;
+  --color-dark-success-container: #14532d;
+  --color-dark-on-success-container: #bbf7d0;
+  --color-dark-warning: #fbbf24;
+  --color-dark-on-warning: #451a03;
+  --color-dark-warning-container: #78350f;
+  --color-dark-on-warning-container: #fef3c7;
+
+  /* Typography */
+  --font-display: "Manrope", system-ui, sans-serif;
+  --font-headline: "Manrope", system-ui, sans-serif;
+  --font-title: "Geist", system-ui, sans-serif;
+  --font-body: "Geist", system-ui, sans-serif;
+  --font-label: "Geist", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+
+  /* Elevation shadow */
+  --shadow-e2: 0 10px 30px -10px rgba(15, 23, 42, 0.22), 0 4px 12px -4px rgba(15, 23, 42, 0.12);
+}
+
+.ultron-starfield {
+  display: none;
+}
+
+html.dark .ultron-starfield {
+  display: block;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    radial-gradient(640px 320px at 52% 0%, rgba(79, 70, 229, 0.16), transparent 70%),
+    radial-gradient(480px 260px at 88% 24%, rgba(129, 140, 248, 0.1), transparent 70%),
+    radial-gradient(1.5px 1.5px at 24px 36px, rgba(243, 244, 248, 0.72) 50%, transparent 100%),
+    radial-gradient(1px 1px at 78px 94px, rgba(165, 180, 252, 0.6) 50%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 142px 28px, rgba(243, 244, 248, 0.55) 50%, transparent 100%),
+    radial-gradient(1px 1px at 196px 124px, rgba(243, 244, 248, 0.65) 50%, transparent 100%),
+    radial-gradient(2px 2px at 264px 68px, rgba(129, 140, 248, 0.6) 50%, transparent 100%),
+    radial-gradient(1px 1px at 302px 172px, rgba(243, 244, 248, 0.5) 50%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 52px 212px, rgba(243, 244, 248, 0.68) 50%, transparent 100%),
+    radial-gradient(1px 1px at 118px 268px, rgba(165, 180, 252, 0.55) 50%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 184px 236px, rgba(243, 244, 248, 0.6) 50%, transparent 100%),
+    radial-gradient(1px 1px at 248px 294px, rgba(243, 244, 248, 0.52) 50%, transparent 100%),
+    radial-gradient(2px 2px at 292px 248px, rgba(243, 244, 248, 0.7) 50%, transparent 100%),
+    radial-gradient(1px 1px at 14px 156px, rgba(243, 244, 248, 0.48) 50%, transparent 100%);
+  background-size: 100% 100%, 100% 100%, 320px 320px, 320px 320px, 320px 320px, 320px 320px, 320px 320px, 320px 320px, 320px 320px, 320px 320px, 320px 320px, 320px 320px, 320px 320px, 320px 320px;
+  background-repeat: no-repeat, no-repeat, repeat, repeat, repeat, repeat, repeat, repeat, repeat, repeat, repeat, repeat, repeat, repeat;
+}
+
+html.dark .ultron-title-glow {
+  text-shadow: 0 0 22px rgba(165, 180, 252, 0.32);
+}
+
+html.dark .ultron-glow-active {
+  box-shadow: 0 0 0 1px rgba(129, 140, 248, 0.25), 0 0 22px -4px rgba(79, 70, 229, 0.35);
+}
+
+html.dark .ultron-glow-cta {
+  box-shadow: 0 0 20px -2px rgba(79, 70, 229, 0.55);
+}
+
+/* Nice scrollbars for editor panes */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 154, 176, 0.28);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 154, 176, 0.45);
+}

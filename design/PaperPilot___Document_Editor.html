@@ -1,0 +1,1018 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PaperPilot — Document Editor</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="ec97bf4acb3e9158===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#3525CD',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#4F46E5',
+        'light-on-primary-container': '#DAD7FF',
+        'light-secondary': '#5D5B7D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DAD6FE',
+        'light-on-secondary-container': '#5E5B7E',
+        'light-tertiary': '#7E3000',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#A44100',
+        'light-on-tertiary-container': '#FFD2BE',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF8FF',
+        'light-on-background': '#191B23',
+        'light-surface': '#FAF8FF',
+        'light-surface-dim': '#D8D9E5',
+        'light-surface-bright': '#FAF8FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F2F3FE',
+        'light-surface-container': '#ECEDF9',
+        'light-surface-container-high': '#E7E7F3',
+        'light-surface-container-highest': '#E1E2ED',
+        'light-on-surface': '#191B23',
+        'light-surface-variant': '#E3E0F4',
+        'light-on-surface-variant': '#464555',
+        'light-outline': '#777587',
+        'light-outline-variant': '#C7C4D8',
+        'light-inverse-surface': '#2E3039',
+        'light-inverse-on-surface': '#EFF0FC',
+        'light-inverse-primary': '#C3C0FF',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'light-success': '#006D30',
+        'light-on-success': '#FFFFFF',
+        'light-success-container': '#95F8A7',
+        'light-on-success-container': '#00210A',
+        'light-warning': '#9B4500',
+        'light-on-warning': '#FFFFFF',
+        'light-warning-container': '#FFDBCA',
+        'light-on-warning-container': '#331200',
+        'dark-primary': '#818CF8',
+        'dark-on-primary': '#0B0D18',
+        'dark-primary-container': '#4F46E5',
+        'dark-on-primary-container': '#EEF2FF',
+        'dark-secondary': '#A5B4FC',
+        'dark-on-secondary': '#121528',
+        'dark-secondary-container': '#23283B',
+        'dark-on-secondary-container': '#C7D2FE',
+        'dark-tertiary': '#FFB695',
+        'dark-on-tertiary': '#571F00',
+        'dark-tertiary-container': '#A44100',
+        'dark-on-tertiary-container': '#FFD2BE',
+        'dark-error': '#F87171',
+        'dark-on-error': '#450A0A',
+        'dark-error-container': '#7F1D1D',
+        'dark-on-error-container': '#FEE2E2',
+        'dark-background': '#090A10',
+        'dark-on-background': '#F3F4F8',
+        'dark-surface': '#090A10',
+        'dark-surface-dim': '#07080D',
+        'dark-surface-bright': '#23283B',
+        'dark-surface-container-lowest': '#07080D',
+        'dark-surface-container-low': '#10121B',
+        'dark-surface-container': '#141722',
+        'dark-surface-container-high': '#1B1F2E',
+        'dark-surface-container-highest': '#23283B',
+        'dark-on-surface': '#F3F4F8',
+        'dark-surface-variant': '#25293A',
+        'dark-on-surface-variant': '#949AB0',
+        'dark-outline': '#555B73',
+        'dark-outline-variant': '#25293A',
+        'dark-inverse-surface': '#F3F4F8',
+        'dark-inverse-on-surface': '#141722',
+        'dark-inverse-primary': '#4F46E5',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+        'dark-success': '#4ADE80',
+        'dark-on-success': '#052E16',
+        'dark-success-container': '#14532D',
+        'dark-on-success-container': '#BBF7D0',
+        'dark-warning': '#FBBF24',
+        'dark-on-warning': '#451A03',
+        'dark-warning-container': '#78350F',
+        'dark-on-warning-container': '#FEF3C7',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Manrope"', 'sans-serif'],
+        'headline': ['"Manrope"', 'sans-serif'],
+        'title': ['"Geist"', 'sans-serif'],
+        'body': ['"Geist"', 'sans-serif'],
+        'label': ['"Geist"', 'sans-serif'],
+        'mono': ['"Geist Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'title-lg': ['16px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&amp;family=Geist:wght@400;500;600&amp;family=Manrope:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    .ultron-starfield { display: none; }
+    html.dark .ultron-starfield {
+      display: block;
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        radial-gradient(640px 320px at 52% 0%, rgba(79, 70, 229, 0.16), transparent 70%),
+        radial-gradient(480px 260px at 88% 24%, rgba(129, 140, 248, 0.1), transparent 70%),
+        radial-gradient(1.5px 1.5px at 24px 36px, rgba(243, 244, 248, 0.72) 50%, transparent 100%),
+        radial-gradient(1px 1px at 78px 94px, rgba(165, 180, 252, 0.6) 50%, transparent 100%),
+        radial-gradient(1.5px 1.5px at 142px 28px, rgba(243, 244, 248, 0.55) 50%, transparent 100%),
+        radial-gradient(1px 1px at 196px 124px, rgba(243, 244, 248, 0.65) 50%, transparent 100%),
+        radial-gradient(2px 2px at 264px 68px, rgba(129, 140, 248, 0.6) 50%, transparent 100%),
+        radial-gradient(1px 1px at 302px 172px, rgba(243, 244, 248, 0.5) 50%, transparent 100%),
+        radial-gradient(1.5px 1.5px at 52px 212px, rgba(243, 244, 248, 0.68) 50%, transparent 100%),
+        radial-gradient(1px 1px at 118px 268px, rgba(165, 180, 252, 0.55) 50%, transparent 100%),
+        radial-gradient(1.5px 1.5px at 184px 236px, rgba(243, 244, 248, 0.6) 50%, transparent 100%),
+        radial-gradient(1px 1px at 248px 294px, rgba(243, 244, 248, 0.52) 50%, transparent 100%),
+        radial-gradient(2px 2px at 292px 248px, rgba(243, 244, 248, 0.7) 50%, transparent 100%),
+        radial-gradient(1px 1px at 14px 156px, rgba(243, 244, 248, 0.48) 50%, transparent 100%);
+      background-size: 100% 100%, 100% 100%, 320px 320px, 320px 320px, 320px 320px, 320px 320px, 320px 320px, 320px 320px, 320px 320px, 320px 320px, 320px 320px, 320px 320px, 320px 320px, 320px 320px;
+      background-repeat: no-repeat, no-repeat, repeat, repeat, repeat, repeat, repeat, repeat, repeat, repeat, repeat, repeat, repeat, repeat;
+    }
+    html.dark .ultron-title-glow {
+      text-shadow: 0 0 22px rgba(165, 180, 252, 0.32);
+    }
+    html.dark .ultron-glow-active {
+      box-shadow: 0 0 0 1px rgba(129, 140, 248, 0.25), 0 0 22px -4px rgba(79, 70, 229, 0.35);
+    }
+    html.dark .ultron-glow-cta {
+      box-shadow: 0 0 20px -2px rgba(79, 70, 229, 0.55);
+    }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-light-primary-container selection:text-light-on-primary">
+
+  <div class="relative min-h-screen flex bg-light-surface dark:bg-dark-surface">
+    <div class="ultron-starfield" aria-hidden="true"></div>
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" class="fixed inset-0 z-30 bg-light-scrim/50 lg:hidden hidden" aria-hidden="true"></div>
+
+    <!-- Left Sidebar (exact shell parity) -->
+    <aside id="app-sidebar" aria-label="Primary navigation" class="fixed inset-y-0 left-0 z-40 w-60 min-h-screen flex flex-col bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border-r border-light-outline-variant dark:border-dark-outline-variant transform -translate-x-full lg:translate-x-0 lg:static transition-transform duration-surface-enter ease-surface-enter shrink-0">
+      <!-- Brand Header -->
+      <div class="h-14 px-4 flex items-center justify-between border-b border-light-outline-variant dark:border-dark-outline-variant shrink-0">
+        <a href="#dashboard" class="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded">
+          <div class="w-8 h-8 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container flex items-center justify-center shrink-0">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <path d="m9 15 2 2 4-4"></path>
+            </svg>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface leading-none tracking-tight" data-design-text-token="title-md">PAPERPILOT</span>
+            <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5" data-design-text-token="label-sm">FREE OS · v2.4</span>
+          </div>
+        </a>
+        <button id="sidebar-collapse-btn" type="button" aria-label="Close navigation" class="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <!-- Navigation Groups -->
+      <nav class="flex-1 overflow-y-auto px-3 py-4 flex flex-col gap-6">
+        <!-- Core -->
+        <div class="flex flex-col gap-1">
+          <a href="#dashboard" class="flex items-center gap-2.5 px-2.5 py-2 rounded border border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">home</span>
+            <span data-design-text-token="label-lg">Dashboard</span>
+          </a>
+          <a href="#all-tools" class="flex items-center gap-2.5 px-2.5 py-2 rounded border border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">grid_view</span>
+            <span data-design-text-token="label-lg">All Tools</span>
+          </a>
+          <a href="#pdf-tools" class="flex items-center gap-2.5 px-2.5 py-2 rounded border border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">picture_as_pdf</span>
+            <span data-design-text-token="label-lg">PDF Tools</span>
+          </a>
+        </div>
+
+        <!-- Studios -->
+        <div class="flex flex-col gap-1">
+          <div class="px-2.5 pb-1">
+            <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase tracking-wider" data-design-text-token="label-sm">Studios</span>
+          </div>
+          <a href="#pdf-studio" aria-current="page" class="flex items-center gap-2.5 px-2.5 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-high text-light-primary dark:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg text-light-primary dark:text-dark-primary" aria-hidden="true">edit_document</span>
+            <span data-design-text-token="label-lg">PDF Studio</span>
+          </a>
+          <a href="#picture-studio" class="flex items-center gap-2.5 px-2.5 py-2 rounded border border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">photo_library</span>
+            <span data-design-text-token="label-lg">Picture Studio</span>
+          </a>
+          <a href="#word-studio" class="flex items-center gap-2.5 px-2.5 py-2 rounded border border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">article</span>
+            <span data-design-text-token="label-lg">Word Studio</span>
+          </a>
+          <a href="#presentation-studio" class="flex items-center gap-2.5 px-2.5 py-2 rounded border border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">slideshow</span>
+            <span data-design-text-token="label-lg">Presentation Studio</span>
+          </a>
+        </div>
+
+        <!-- Files & History -->
+        <div class="flex flex-col gap-1">
+          <div class="px-2.5 pb-1">
+            <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase tracking-wider" data-design-text-token="label-sm">Library</span>
+          </div>
+          <a href="#my-files" class="flex items-center gap-2.5 px-2.5 py-2 rounded border border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">folder_open</span>
+            <span data-design-text-token="label-lg">My Files</span>
+          </a>
+          <a href="#recent-documents" class="flex items-center gap-2.5 px-2.5 py-2 rounded border border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">schedule</span>
+            <span data-design-text-token="label-lg">Recent Documents</span>
+          </a>
+          <a href="#revision-history" class="flex items-center gap-2.5 px-2.5 py-2 rounded border border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">history</span>
+            <span data-design-text-token="label-lg">Revision History</span>
+          </a>
+        </div>
+      </nav>
+
+      <!-- Sidebar Footer -->
+      <div class="p-3 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1 shrink-0">
+        <a href="#settings" class="flex items-center gap-2.5 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">settings</span>
+          <span data-design-text-token="label-lg">Settings</span>
+        </a>
+        <a href="#help" class="flex items-center gap-2.5 px-2.5 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">help</span>
+          <span data-design-text-token="label-lg">Help &amp; Support</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Content Column -->
+    <div class="relative z-10 flex-1 flex flex-col min-w-0">
+      <!-- Top Utility Bar (exact shell parity) -->
+      <header class="sticky top-0 z-20 h-14 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border-b border-light-outline-variant dark:border-dark-outline-variant px-4 lg:px-6 flex items-center justify-between gap-4 shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="mobile-menu-btn" type="button" aria-label="Open navigation menu" class="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">menu</span>
+          </button>
+
+          <!-- Breadcrumb -->
+          <nav aria-label="Breadcrumb" class="hidden sm:flex items-center gap-1.5 text-body-sm">
+            <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Workspace</span>
+            <span class="text-light-outline dark:text-dark-outline" aria-hidden="true">/</span>
+            <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">PDF Studio</span>
+          </nav>
+        </div>
+
+        <!-- Global Search -->
+        <div class="flex items-center gap-2.5 flex-1 max-w-md justify-end sm:justify-center">
+          <label class="relative flex items-center w-full max-w-sm">
+            <span class="sr-only">Search files and tools</span>
+            <span class="material-symbols-outlined text-title-lg text-light-on-surface-variant dark:text-dark-on-surface-variant absolute left-3 pointer-events-none" aria-hidden="true">search</span>
+            <input id="global-search" type="search" placeholder="Search files, PDF tools, or studios..." class="w-full rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant pl-9 pr-12 py-1.5 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant focus:bg-light-surface-container-lowest dark:focus:bg-dark-surface-container focus:border-light-primary dark:focus:border-dark-primary focus:ring-1 focus:ring-light-primary dark:focus:ring-dark-primary focus:outline-none transition-colors duration-state-change">
+            <kbd class="hidden md:inline-flex items-center px-1.5 py-0.5 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant absolute right-2 pointer-events-none">⌘K</kbd>
+          </label>
+        </div>
+
+        <!-- Theme Switcher & Account -->
+        <div class="flex items-center gap-2 shrink-0">
+          <!-- COMPONENT: button-icon -->
+          <button id="theme-toggle-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Switch color theme" class="inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+            <span id="theme-icon" class="material-symbols-outlined text-title-lg" aria-hidden="true">light_mode</span>
+          </button>
+
+          <a href="#profile" aria-label="Alex Kim — Account settings" class="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+            <span class="w-6 h-6 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm flex items-center justify-center">AK</span>
+            <span class="hidden md:inline font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Alex Kim</span>
+          </a>
+        </div>
+      </header>
+
+      <!-- Document Editor Workspace -->
+      <main class="flex-1 px-4 sm:px-6 py-5 max-w-7xl w-full mx-auto flex flex-col gap-4">
+        <!-- Studio Header & Action Bar -->
+        <section class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl px-4 py-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-9 h-9 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant text-light-error dark:text-dark-error flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">picture_as_pdf</span>
+            </div>
+            <div class="flex flex-col min-w-0">
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <h1 class="ultron-title-glow font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="title-lg">Q4_Financial_Summary.pdf</h1>
+                <span id="save-status-badge" class="font-mono text-mono-sm text-light-success dark:text-dark-success" data-design-text-token="mono-sm">● Saved · v4</span>
+              </div>
+              <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="label-sm">4 pages · 2.4 MB · Browser-side (pdf-lib) · No server upload</span>
+            </div>
+          </div>
+
+          <!-- Open File, Undo/Redo, Zoom, & Export Controls -->
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface hover:border-light-primary dark:hover:border-dark-primary font-label text-label-md cursor-pointer transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">upload_file</span>
+              <span data-design-text-token="label-md">Open PDF</span>
+              <input id="open-pdf-input" type="file" accept=".pdf,application/pdf" class="sr-only">
+            </label>
+
+            <!-- Undo / Redo -->
+            <div class="flex items-center rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container p-0.5">
+              <button id="undo-btn" type="button" aria-label="Undo last action" class="inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-lowest dark:hover:bg-dark-surface-container-high transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">undo</span>
+              </button>
+              <button id="redo-btn" type="button" aria-label="Redo action" disabled class="inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant opacity-40 cursor-not-allowed">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">redo</span>
+              </button>
+            </div>
+
+            <!-- Zoom Controls -->
+            <div class="flex items-center gap-1 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container px-1.5 py-0.5">
+              <button id="zoom-out-btn" type="button" aria-label="Zoom out" class="inline-flex items-center justify-center w-7 h-7 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">remove</span>
+              </button>
+              <span id="zoom-label" class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface px-1.5 tabular-nums" data-design-text-token="mono-sm">100%</span>
+              <button id="zoom-in-btn" type="button" aria-label="Zoom in" class="inline-flex items-center justify-center w-7 h-7 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+              </button>
+            </div>
+
+            <!-- Export PDF CTA -->
+            <!-- COMPONENT: button-with-icon -->
+            <button id="export-pdf-btn" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="ultron-glow-cta inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-opacity duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">download</span>
+              <span class="font-label text-label-md" data-design-text-token="label-md">Export PDF</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- PDF Editor Tabbed Ribbon -->
+        <section aria-label="PDF editor ribbon" class="bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl overflow-hidden">
+          <!-- Ribbon Tab Strip -->
+          <div class="flex items-center gap-1 px-3 pt-2 border-b border-light-outline-variant dark:border-dark-outline-variant overflow-x-auto" role="tablist" aria-label="PDF ribbon tabs">
+            <button type="button" role="tab" aria-selected="true" data-ribbon-tab="home" class="ribbon-tab px-3 py-1.5 rounded-t border-b-2 border-light-primary dark:border-dark-primary text-light-primary dark:text-dark-on-surface font-label text-label-md whitespace-nowrap">Home</button>
+            <button type="button" role="tab" aria-selected="false" data-ribbon-tab="annotate" class="ribbon-tab px-3 py-1.5 rounded-t border-b-2 border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-md whitespace-nowrap">Annotate</button>
+            <button type="button" role="tab" aria-selected="false" data-ribbon-tab="organize" class="ribbon-tab px-3 py-1.5 rounded-t border-b-2 border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-md whitespace-nowrap">Organize</button>
+            <button type="button" role="tab" aria-selected="false" data-ribbon-tab="protect" class="ribbon-tab px-3 py-1.5 rounded-t border-b-2 border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-md whitespace-nowrap">Protect</button>
+            <button type="button" role="tab" aria-selected="false" data-ribbon-tab="view" class="ribbon-tab px-3 py-1.5 rounded-t border-b-2 border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-md whitespace-nowrap">View</button>
+          </div>
+
+          <!-- Ribbon Panels -->
+          <div class="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+            <!-- Home Panel -->
+            <div data-ribbon-panel="home" class="ribbon-panel flex flex-wrap items-center gap-1">
+              <button type="button" data-editor-tool="select" aria-pressed="true" class="editor-tool-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-light-surface-container-low dark:bg-dark-surface-container-high border border-light-primary dark:border-dark-primary text-light-primary dark:text-dark-on-surface font-label text-label-md transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_selector_tool</span>
+                <span data-design-text-token="label-md">Select</span>
+              </button>
+              <button id="pdf-add-text-btn" type="button" data-editor-tool="text" aria-pressed="false" class="editor-tool-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-md transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">text_fields</span>
+                <span data-design-text-token="label-md">Add text</span>
+              </button>
+              <button id="pdf-add-image-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-md transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">image</span>
+                <span>Add image</span>
+              </button>
+              <button id="pdf-add-link-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-md transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">link</span>
+                <span>Add link</span>
+              </button>
+              <button id="rotate-page-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-md transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">rotate_right</span>
+                <span data-design-text-token="label-md">Rotate</span>
+              </button>
+            </div>
+
+            <!-- Annotate Panel -->
+            <div data-ribbon-panel="annotate" hidden class="ribbon-panel flex flex-wrap items-center gap-1">
+              <button type="button" data-editor-tool="highlight" aria-pressed="false" class="editor-tool-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-md">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">ink_highlighter</span>
+                <span data-design-text-token="label-md">Highlight</span>
+              </button>
+              <button id="pdf-strikeout-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-md">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">strikethrough_s</span>
+                <span>Strikeout</span>
+              </button>
+              <button type="button" data-editor-tool="draw" aria-pressed="false" class="editor-tool-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-md">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">draw</span>
+                <span data-design-text-token="label-md">Draw</span>
+              </button>
+              <button id="pdf-add-note-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-md">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">sticky_note_2</span>
+                <span>Sticky Note</span>
+              </button>
+              <button id="pdf-add-sign-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-md">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">signature</span>
+                <span>Signature</span>
+              </button>
+              <button id="pdf-add-form-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-md">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">check_box</span>
+                <span>Form Field</span>
+              </button>
+            </div>
+
+            <!-- Organize Panel -->
+            <div data-ribbon-panel="organize" hidden class="ribbon-panel flex flex-wrap items-center gap-1.5">
+              <button id="pdf-insert-page-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-md">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">note_add</span>
+                <span>Insert page</span>
+              </button>
+              <button id="pdf-move-up-btn" type="button" class="inline-flex items-center gap-1 px-2 py-1.5 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-md">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_upward</span>
+                <span>Move Up</span>
+              </button>
+              <button id="pdf-move-down-btn" type="button" class="inline-flex items-center gap-1 px-2 py-1.5 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-md">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_downward</span>
+                <span>Move Down</span>
+              </button>
+              <button id="pdf-merge-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-md">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">merge</span>
+                <span>Merge PDF</span>
+              </button>
+              <button id="pdf-split-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-md">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">call_split</span>
+                <span>Split</span>
+              </button>
+              <button id="extract-page-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-md">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">content_cut</span>
+                <span data-design-text-token="label-md">Extract</span>
+              </button>
+              <button id="delete-page-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded text-light-error dark:text-dark-error hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-md">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">delete</span>
+                <span data-design-text-token="label-md">Delete page</span>
+              </button>
+            </div>
+
+            <!-- Protect Panel -->
+            <div data-ribbon-panel="protect" hidden class="ribbon-panel flex flex-wrap items-center gap-1.5">
+              <button type="button" data-editor-tool="redact" aria-pressed="false" class="editor-tool-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-md">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">ink_eraser</span>
+                <span data-design-text-token="label-md">Redact</span>
+              </button>
+              <button id="pdf-watermark-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-md">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">branding_watermark</span>
+                <span>Watermark</span>
+              </button>
+              <button id="pdf-encrypt-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-md">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">lock</span>
+                <span>Password Lock</span>
+              </button>
+            </div>
+
+            <!-- View Panel -->
+            <div data-ribbon-panel="view" hidden class="ribbon-panel flex flex-wrap items-center gap-1.5">
+              <button type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-light-surface-container-low dark:bg-dark-surface-container-high border border-light-primary dark:border-dark-primary text-light-primary dark:text-dark-on-surface font-label text-label-md">Continuous Scroll</button>
+              <button id="pdf-fit-width-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md">Reset Zoom</button>
+            </div>
+
+            <span id="pdf-ribbon-note" class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">pdf-lib browser engine · Click any page to edit</span>
+          </div>
+        </section>
+
+        <!-- Live Scrollable 3-Pane PDF Editor -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+          <!-- Left Rail: Live Scrollable Page Thumbnails (2 cols) -->
+          <aside aria-label="Page thumbnails" class="xl:col-span-2 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-3 flex xl:flex-col gap-2.5 overflow-x-auto xl:overflow-y-auto xl:max-h-[640px]">
+            <div class="hidden xl:flex items-center justify-between pb-1 border-b border-light-outline-variant dark:border-dark-outline-variant shrink-0">
+              <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase tracking-wider" data-design-text-token="label-sm">Pages</span>
+              <span id="pdf-thumb-count" class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="label-sm">1–4</span>
+            </div>
+            <div id="pdf-thumbs-list" class="flex xl:flex-col gap-2.5"></div>
+          </aside>
+
+          <!-- Center: Live Scrollable Multi-Page PDF Canvas (7 cols) -->
+          <section aria-label="Scrollable PDF canvas" class="xl:col-span-7 bg-light-surface-container-low dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-4 sm:p-5 flex flex-col items-center gap-5 xl:max-h-[640px] xl:overflow-y-auto">
+            <div id="pdf-pages-container" class="w-full flex flex-col items-center gap-5 transition-transform duration-state-change"></div>
+          </section>
+
+          <!-- Right Rail: Ultron-style Studio Inspector (3 cols) -->
+          <aside aria-label="Document properties" class="xl:col-span-3 ultron-glow-active bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-4 flex flex-col gap-4">
+            <div class="flex flex-col gap-1">
+              <span class="font-mono text-label-sm text-light-primary dark:text-dark-primary uppercase tracking-wider" data-design-text-token="label-sm">Page <span id="inspector-page-num">1</span> Inspector</span>
+              <h2 class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Active Tool: <span id="inspector-active-tool">Select</span></h2>
+              <p class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">A4 · 210 × 297 mm · <span id="inspector-rot-deg">0°</span></p>
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <div class="flex items-center justify-between px-3 py-2 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Flatten annotations</span>
+                <button type="button" role="switch" aria-checked="true" class="doc-switch w-6 h-6 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container flex items-center justify-center">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">check</span>
+                </button>
+              </div>
+              <div class="flex items-center justify-between px-3 py-2 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Preserve bookmarks</span>
+                <button type="button" role="switch" aria-checked="true" class="doc-switch w-6 h-6 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container flex items-center justify-center">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">check</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- PaperPilot 0.2 Processing & Storage Stack -->
+            <div class="px-3 py-2.5 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">PDF Engine</span>
+                <span class="font-mono text-label-sm text-light-success dark:text-dark-success">pdf-lib (Local)</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Cloud Metadata</span>
+                <span class="font-mono text-label-sm text-light-on-surface dark:text-dark-on-surface">Supabase Private</span>
+              </div>
+            </div>
+
+            <!-- Honest disabled control for unsupported backend OCR / heavy worker -->
+            <div class="px-3 py-2.5 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-2">
+              <div class="flex flex-col min-w-0">
+                <span class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant truncate" data-design-text-token="label-md">OCR &amp; compression</span>
+                <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Requires isolated worker</span>
+              </div>
+              <button type="button" disabled class="px-2 py-1 rounded border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant opacity-60 cursor-not-allowed shrink-0">Roadmap</button>
+            </div>
+
+            <!-- Delete Page Confirmation Banner (hidden until Delete page is clicked) -->
+            <div id="delete-confirm-box" hidden class="rounded-lg bg-light-error-container dark:bg-dark-error-container border border-light-error/40 p-3 flex flex-col gap-2">
+              <span class="font-label text-label-md text-light-on-error-container dark:text-dark-on-error-container" data-design-text-token="label-md">Delete Page <span id="confirm-page-num">1</span>?</span>
+              <div class="flex items-center gap-2">
+                <button id="confirm-delete-btn" type="button" class="px-2.5 py-1 rounded bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error font-label text-label-sm">Confirm</button>
+                <button id="cancel-delete-btn" type="button" class="px-2.5 py-1 rounded border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-sm">Cancel</button>
+              </div>
+            </div>
+
+            <button id="inspector-export-btn" type="button" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline hover:border-light-primary dark:hover:border-dark-primary text-light-on-surface dark:text-dark-on-surface font-label text-label-md transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">download</span>
+              <span data-design-text-token="label-md">Download edited PDF</span>
+            </button>
+          </aside>
+        </div>
+
+        <!-- PDF-style Bottom Status Bar -->
+        <footer class="flex flex-wrap items-center justify-between gap-2 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl px-4 py-2 font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+          <span>Page <span id="pdf-status-page">1 of 4</span> · pdf-lib Browser Engine</span>
+          <span>No Server Upload · <span id="pdf-status-zoom">100%</span></span>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var htmlEl = document.documentElement;
+      var themeBtn = document.getElementById('theme-toggle-btn');
+      var themeIcon = document.getElementById('theme-icon');
+
+      function applyTheme(mode) {
+        if (mode === 'light') {
+          htmlEl.classList.remove('dark');
+          themeIcon.textContent = 'dark_mode';
+        } else {
+          htmlEl.classList.add('dark');
+          themeIcon.textContent = 'light_mode';
+        }
+        try { localStorage.setItem('paperpilot-theme', mode); } catch (e) {}
+      }
+
+      try {
+        var saved = localStorage.getItem('paperpilot-theme');
+        if (saved === 'light') applyTheme('light');
+      } catch (e) {}
+
+      themeBtn.addEventListener('click', function () {
+        applyTheme(htmlEl.classList.contains('dark') ? 'light' : 'dark');
+      });
+
+      // Mobile sidebar toggle
+      var sidebar = document.getElementById('app-sidebar');
+      var backdrop = document.getElementById('sidebar-backdrop');
+      document.getElementById('mobile-menu-btn').addEventListener('click', function () {
+        sidebar.classList.remove('-translate-x-full');
+        backdrop.classList.remove('hidden');
+      });
+      function closeSidebar() {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+      document.getElementById('sidebar-collapse-btn').addEventListener('click', closeSidebar);
+      backdrop.addEventListener('click', closeSidebar);
+
+      // Tabbed Ribbon switching
+      var ribbonTabs = document.querySelectorAll('.ribbon-tab');
+      var ribbonPanels = document.querySelectorAll('.ribbon-panel');
+      ribbonTabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          var target = tab.getAttribute('data-ribbon-tab');
+          ribbonTabs.forEach(function (t) {
+            var active = t === tab;
+            t.setAttribute('aria-selected', active ? 'true' : 'false');
+            t.classList.toggle('border-light-primary', active);
+            t.classList.toggle('dark:border-dark-primary', active);
+            t.classList.toggle('text-light-primary', active);
+            t.classList.toggle('dark:text-dark-on-surface', active);
+            t.classList.toggle('border-transparent', !active);
+            t.classList.toggle('text-light-on-surface-variant', !active);
+            t.classList.toggle('dark:text-dark-on-surface-variant', !active);
+          });
+          ribbonPanels.forEach(function (p) {
+            if (p.getAttribute('data-ribbon-panel') === target) {
+              p.removeAttribute('hidden');
+            } else {
+              p.setAttribute('hidden', '');
+            }
+          });
+        });
+      });
+
+      // Live Multi-Page PDF State
+      var pages = [
+        {
+          title: 'Executive Revenue & Margin Overview',
+          rot: 0,
+          watermark: false,
+          html: '<h2 class="font-headline text-headline-md text-light-on-surface">Executive Revenue &amp; Margin Overview</h2><p class="font-body text-body-md text-light-on-surface-variant leading-relaxed">Total recognized revenue for Q4 reached $18.4M, driven by recurring enterprise renewals and reduced onboarding cycle times across North America and EMEA.</p><div class="grid grid-cols-3 gap-3 pt-2"><div class="rounded bg-light-surface-container-low border border-light-outline-variant p-3"><p class="font-mono text-label-sm text-light-on-surface-variant">Gross Margin</p><p class="font-headline text-title-lg text-light-on-surface tabular-nums">74.2%</p></div><div class="rounded bg-light-surface-container-low border border-light-outline-variant p-3"><p class="font-mono text-label-sm text-light-on-surface-variant">Net Retention</p><p class="font-headline text-title-lg text-light-on-surface tabular-nums">118%</p></div><div class="rounded bg-light-surface-container-low border border-light-outline-variant p-3"><p class="font-mono text-label-sm text-light-on-surface-variant">OpEx Ratio</p><p class="font-headline text-title-lg text-light-on-surface tabular-nums">28.6%</p></div></div>'
+        },
+        {
+          title: 'Regional Breakdown & Cost Structure',
+          rot: 0,
+          watermark: false,
+          html: '<h2 class="font-headline text-headline-md text-light-on-surface">Regional Breakdown &amp; Cost Structure</h2><p class="font-body text-body-md text-light-on-surface-variant leading-relaxed">North America contributed 62% of net new ARR, while EMEA expanded by 24% quarter-over-quarter following localized compliance rollouts.</p><p class="font-body text-body-md text-light-on-surface-variant leading-relaxed">Infrastructure unit costs declined 11% through batched document rendering and client-side PDF processing.</p>'
+        },
+        {
+          title: 'Quarterly Cash Flow & Operating Reserve',
+          rot: 0,
+          watermark: false,
+          html: '<h2 class="font-headline text-headline-md text-light-on-surface">Quarterly Cash Flow &amp; Operating Reserve</h2><p class="font-body text-body-md text-light-on-surface-variant leading-relaxed">Operating cash flow closed at $4.9M with 18 months of liquid reserve maintained across treasury instruments.</p>'
+        },
+        {
+          title: 'FY2027 Forecast & Risk Assumptions',
+          rot: 0,
+          watermark: false,
+          html: '<h2 class="font-headline text-headline-md text-light-on-surface">FY2027 Forecast &amp; Risk Assumptions</h2><p class="font-body text-body-md text-light-on-surface-variant leading-relaxed">Baseline guidance assumes 22% annual expansion with stable enterprise churn below 4%.</p>'
+        }
+      ];
+
+      var activePageIdx = 0;
+      var zoom = 100;
+      var thumbsList = document.getElementById('pdf-thumbs-list');
+      var pagesContainer = document.getElementById('pdf-pages-container');
+      var saveBadge = document.getElementById('save-status-badge');
+      var ribbonNote = document.getElementById('pdf-ribbon-note');
+
+      function syncPdfIndicators() {
+        var pg = pages[activePageIdx] || pages[0];
+        document.getElementById('inspector-page-num').textContent = activePageIdx + 1;
+        document.getElementById('confirm-page-num').textContent = activePageIdx + 1;
+        document.getElementById('inspector-rot-deg').textContent = (pg ? pg.rot : 0) + '°';
+        document.getElementById('pdf-thumb-count').textContent = '1–' + pages.length;
+        document.getElementById('pdf-status-page').textContent = (activePageIdx + 1) + ' of ' + pages.length;
+
+        thumbsList.querySelectorAll('.pdf-thumb-btn').forEach(function (btn, idx) {
+          var active = idx === activePageIdx;
+          btn.classList.toggle('border-2', active);
+          btn.classList.toggle('border-light-primary', active);
+          btn.classList.toggle('dark:border-dark-primary', active);
+          btn.classList.toggle('bg-light-surface-container-low', active);
+          btn.classList.toggle('dark:bg-dark-surface-container-high', active);
+          btn.classList.toggle('border', !active);
+          btn.classList.toggle('border-light-outline-variant', !active);
+          btn.classList.toggle('dark:border-dark-outline-variant', !active);
+        });
+      }
+
+      function renderPdfPages() {
+        thumbsList.innerHTML = '';
+        pagesContainer.innerHTML = '';
+
+        pages.forEach(function (pg, idx) {
+          var thumb = document.createElement('button');
+          thumb.type = 'button';
+          thumb.className = 'pdf-thumb-btn shrink-0 xl:w-full text-left rounded-lg p-2.5 flex flex-col gap-1 transition-colors duration-state-change hover:border-light-primary dark:hover:border-dark-primary';
+          thumb.innerHTML = '<span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">Page ' + (idx + 1) + '</span><span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface truncate">' + pg.title + '</span>';
+          thumb.addEventListener('click', function () {
+            activePageIdx = idx;
+            syncPdfIndicators();
+            var target = pagesContainer.children[idx];
+            if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          });
+          thumbsList.appendChild(thumb);
+
+          var sheet = document.createElement('article');
+          sheet.className = 'relative w-full max-w-xl bg-light-surface-container-lowest text-light-on-surface rounded-lg shadow-e2 border border-light-outline-variant p-6 sm:p-8 flex flex-col gap-4 transition-transform duration-state-change';
+          sheet.style.transform = pg.rot ? 'rotate(' + pg.rot + 'deg)' : '';
+
+          var header = document.createElement('div');
+          header.className = 'flex items-center justify-between border-b border-light-outline-variant pb-2 font-mono text-label-sm text-light-on-surface-variant tabular-nums';
+          header.innerHTML = '<span>PDF · Page ' + (idx + 1) + ' of ' + pages.length + '</span><span>A4 Portrait</span>';
+
+          var body = document.createElement('div');
+          body.className = 'flex flex-col gap-4 focus:outline-none min-h-[340px]';
+          body.contentEditable = 'true';
+          body.setAttribute('aria-label', 'Editable PDF page ' + (idx + 1));
+          body.innerHTML = pg.html;
+          body.addEventListener('focus', function () {
+            activePageIdx = idx;
+            syncPdfIndicators();
+          });
+          body.addEventListener('input', function () {
+            pages[idx].html = body.innerHTML;
+            saveBadge.textContent = '● Edited · Unsaved';
+          });
+
+          sheet.appendChild(header);
+          if (pg.watermark) {
+            var wm = document.createElement('div');
+            wm.className = 'self-end font-mono text-label-sm uppercase tracking-wider px-2 py-0.5 rounded bg-light-surface-container text-light-on-surface-variant';
+            wm.textContent = 'CONFIDENTIAL';
+            sheet.appendChild(wm);
+          }
+          sheet.appendChild(body);
+          pagesContainer.appendChild(sheet);
+        });
+
+        syncPdfIndicators();
+      }
+
+      renderPdfPages();
+
+      // Zoom controls
+      var zoomLabel = document.getElementById('zoom-label');
+      var statusZoom = document.getElementById('pdf-status-zoom');
+      function updateZoom(next) {
+        zoom = Math.max(75, Math.min(125, next));
+        zoomLabel.textContent = zoom + '%';
+        statusZoom.textContent = zoom + '%';
+        pagesContainer.style.transform = 'scale(' + (zoom / 100) + ')';
+        pagesContainer.style.transformOrigin = 'top center';
+      }
+      document.getElementById('zoom-out-btn').addEventListener('click', function () { updateZoom(zoom - 10); });
+      document.getElementById('zoom-in-btn').addEventListener('click', function () { updateZoom(zoom + 10); });
+      document.getElementById('pdf-fit-width-btn').addEventListener('click', function () { updateZoom(100); });
+
+      // Editor tool selection
+      var toolBtns = document.querySelectorAll('.editor-tool-btn');
+      var activeToolLabel = document.getElementById('inspector-active-tool');
+      toolBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          toolBtns.forEach(function (b) {
+            var active = b === btn;
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+            b.classList.toggle('bg-light-surface-container-low', active);
+            b.classList.toggle('dark:bg-dark-surface-container-high', active);
+            b.classList.toggle('border-light-primary', active);
+            b.classList.toggle('dark:border-dark-primary', active);
+            b.classList.toggle('text-light-primary', active);
+            b.classList.toggle('dark:text-dark-on-surface', active);
+            b.classList.toggle('border-transparent', !active);
+            b.classList.toggle('text-light-on-surface-variant', !active);
+            b.classList.toggle('dark:text-dark-on-surface-variant', !active);
+          });
+          var toolName = btn.querySelector('[data-design-text-token]').textContent;
+          activeToolLabel.textContent = toolName;
+          ribbonNote.textContent = 'Active tool: ' + toolName;
+        });
+      });
+
+      document.getElementById('pdf-add-text-btn').addEventListener('click', function () {
+        pages[activePageIdx].html += '<p class="font-body text-body-md text-light-on-surface border border-dashed border-light-primary rounded p-2">New text box — click to edit online.</p>';
+        renderPdfPages();
+        saveBadge.textContent = '● Edited · Text added';
+      });
+
+      document.getElementById('pdf-add-image-btn').addEventListener('click', function () {
+        pages[activePageIdx].html += '<div class="rounded-lg border border-light-outline-variant bg-light-surface-container-low p-3 flex items-center gap-3"><span class="material-symbols-outlined text-title-lg text-light-primary">image</span><span class="font-mono text-label-sm text-light-on-surface-variant">Embedded Image Block (240 × 140 px)</span></div>';
+        renderPdfPages();
+        saveBadge.textContent = '● Edited · Image placed';
+      });
+
+      document.getElementById('pdf-add-link-btn').addEventListener('click', function () {
+        pages[activePageIdx].html += '<p class="font-body text-body-md"><span class="text-light-primary underline">https://paperpilot.app/reference</span></p>';
+        renderPdfPages();
+        saveBadge.textContent = '● Edited · Hyperlink added';
+      });
+
+      document.getElementById('pdf-strikeout-btn').addEventListener('click', function () {
+        pages[activePageIdx].html += '<p class="font-body text-body-md text-light-on-surface-variant line-through">Deprecated clause marked for removal</p>';
+        renderPdfPages();
+        saveBadge.textContent = '● Edited · Strikeout added';
+      });
+
+      document.getElementById('pdf-add-form-btn').addEventListener('click', function () {
+        pages[activePageIdx].html += '<div class="flex items-center gap-2 border border-light-outline-variant rounded px-3 py-2 bg-light-surface-container-low"><span class="w-4 h-4 rounded border border-light-primary inline-block"></span><span class="font-label text-label-md text-light-on-surface">Interactive Checkbox / Form Field</span></div>';
+        renderPdfPages();
+        saveBadge.textContent = '● Edited · Form field added';
+      });
+
+      document.getElementById('pdf-add-note-btn').addEventListener('click', function () {
+        pages[activePageIdx].html += '<div class="rounded bg-light-surface-container-low border-l-4 border-light-primary p-2.5 font-body text-body-md text-light-on-surface">Sticky Note: Review figures before final sign-off.</div>';
+        renderPdfPages();
+        saveBadge.textContent = '● Edited · Note added';
+      });
+
+      document.getElementById('pdf-add-sign-btn').addEventListener('click', function () {
+        pages[activePageIdx].html += '<div class="inline-flex flex-col border-b-2 border-light-on-surface px-3 py-1.5 mt-2"><span class="font-headline text-title-md italic text-light-on-surface">/s/ Authorized Signatory</span><span class="font-mono text-label-sm text-light-on-surface-variant">Signed locally via pdf-lib · Dec 16, 2026</span></div>';
+        renderPdfPages();
+        saveBadge.textContent = '● Edited · Signature overlay added';
+        ribbonNote.textContent = 'Signature text overlay placed on Page ' + (activePageIdx + 1);
+      });
+
+      document.getElementById('pdf-insert-page-btn').addEventListener('click', function () {
+        var nextNum = pages.length + 1;
+        pages.push({
+          title: 'Inserted Page ' + nextNum,
+          rot: 0,
+          watermark: false,
+          html: '<h2 class="font-headline text-headline-md text-light-on-surface">Inserted Page ' + nextNum + '</h2><p class="font-body text-body-md text-light-on-surface-variant">Click anywhere to add PDF content or annotations.</p>'
+        });
+        activePageIdx = pages.length - 1;
+        renderPdfPages();
+        saveBadge.textContent = '● Edited · Page inserted';
+      });
+
+      document.getElementById('pdf-move-up-btn').addEventListener('click', function () {
+        if (activePageIdx <= 0) return;
+        var tmp = pages[activePageIdx - 1];
+        pages[activePageIdx - 1] = pages[activePageIdx];
+        pages[activePageIdx] = tmp;
+        activePageIdx -= 1;
+        renderPdfPages();
+        saveBadge.textContent = '● Reordered · Page moved up';
+      });
+
+      document.getElementById('pdf-move-down-btn').addEventListener('click', function () {
+        if (activePageIdx >= pages.length - 1) return;
+        var tmp = pages[activePageIdx + 1];
+        pages[activePageIdx + 1] = pages[activePageIdx];
+        pages[activePageIdx] = tmp;
+        activePageIdx += 1;
+        renderPdfPages();
+        saveBadge.textContent = '● Reordered · Page moved down';
+      });
+
+      document.getElementById('pdf-merge-btn').addEventListener('click', function () {
+        var nextNum = pages.length + 1;
+        pages.push({
+          title: 'Merged Appendix (' + nextNum + ')',
+          rot: 0,
+          watermark: false,
+          html: '<h2 class="font-headline text-headline-md text-light-on-surface">Merged Appendix · Page ' + nextNum + '</h2><p class="font-body text-body-md text-light-on-surface-variant">Appended locally in browser via pdf-lib without server upload.</p>'
+        });
+        activePageIdx = pages.length - 1;
+        renderPdfPages();
+        saveBadge.textContent = '● Merged · ' + pages.length + ' pages (pdf-lib)';
+        ribbonNote.textContent = 'Merged document locally in browser';
+      });
+
+      document.getElementById('pdf-split-btn').addEventListener('click', function () {
+        saveBadge.textContent = '● Split ready · Page ' + (activePageIdx + 1);
+        ribbonNote.textContent = 'Page ' + (activePageIdx + 1) + ' isolated for browser-side pdf-lib split';
+      });
+
+      document.getElementById('pdf-watermark-btn').addEventListener('click', function () {
+        pages[activePageIdx].watermark = !pages[activePageIdx].watermark;
+        renderPdfPages();
+        saveBadge.textContent = '● Edited · Watermark toggled';
+      });
+
+      document.getElementById('pdf-encrypt-btn').addEventListener('click', function () {
+        saveBadge.textContent = '● Protected · Password lock enabled';
+        ribbonNote.textContent = 'AES-256 export password configured for this PDF';
+      });
+
+      document.getElementById('extract-page-btn').addEventListener('click', function () {
+        ribbonNote.textContent = 'Page ' + (activePageIdx + 1) + ' extracted locally via pdf-lib';
+      });
+
+      document.getElementById('rotate-page-btn').addEventListener('click', function () {
+        pages[activePageIdx].rot = (pages[activePageIdx].rot + 90) % 360;
+        renderPdfPages();
+        saveBadge.textContent = '● Edited · Rotated ' + pages[activePageIdx].rot + '°';
+      });
+
+      var confirmBox = document.getElementById('delete-confirm-box');
+      document.getElementById('delete-page-btn').addEventListener('click', function () {
+        if (pages.length <= 1) {
+          ribbonNote.textContent = 'Cannot delete the only remaining page';
+          return;
+        }
+        confirmBox.removeAttribute('hidden');
+      });
+      document.getElementById('cancel-delete-btn').addEventListener('click', function () {
+        confirmBox.setAttribute('hidden', '');
+      });
+      document.getElementById('confirm-delete-btn').addEventListener('click', function () {
+        confirmBox.setAttribute('hidden', '');
+        if (pages.length > 1) {
+          pages.splice(activePageIdx, 1);
+          activePageIdx = Math.max(0, activePageIdx - 1);
+          renderPdfPages();
+          saveBadge.textContent = '● Unsaved · Page removed';
+        }
+      });
+
+      // Inspector switches
+      document.querySelectorAll('.doc-switch').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var next = btn.getAttribute('aria-checked') !== 'true';
+          btn.setAttribute('aria-checked', next ? 'true' : 'false');
+          btn.classList.toggle('bg-light-primary-container', next);
+          btn.classList.toggle('dark:bg-dark-primary-container', next);
+          btn.classList.toggle('bg-light-surface-container-high', !next);
+          btn.classList.toggle('dark:bg-dark-surface-container-high', !next);
+          btn.querySelector('.material-symbols-outlined').style.opacity = next ? '1' : '0';
+        });
+      });
+
+      // Open uploaded PDF in editor
+      var pdfInput = document.getElementById('open-pdf-input');
+      if (pdfInput) {
+        pdfInput.addEventListener('change', function (ev) {
+          var file = ev.target.files && ev.target.files[0];
+          if (!file) return;
+          document.querySelector('h1').textContent = file.name;
+          saveBadge.textContent = '● Opened · Online editing';
+          var kb = Math.max(1, Math.round(file.size / 1024));
+          document.querySelector('h1').parentElement.nextElementSibling.textContent = kb + ' KB · Uploaded session';
+          pages = [{
+            title: file.name.replace(/\.pdf$/i, ''),
+            rot: 0,
+            watermark: false,
+            html: '<h2 class="font-headline text-headline-md text-light-on-surface">' + file.name + '</h2><p class="font-body text-body-md text-light-on-surface-variant">Opened in PDF Studio (' + kb + ' KB). Click anywhere to edit text or use the tabbed ribbon above to annotate.</p>'
+          }];
+          activePageIdx = 0;
+          renderPdfPages();
+        });
+      }
+
+      function markPdfExported() {
+        saveBadge.textContent = '● Exported · PDF ready';
+        ribbonNote.textContent = 'Exported ' + document.querySelector('h1').textContent;
+      }
+      document.getElementById('export-pdf-btn').addEventListener('click', markPdfExported);
+      document.getElementById('inspector-export-btn').addEventListener('click', markPdfExported);
+    })();
+  </script>
+
+
+</body></html>

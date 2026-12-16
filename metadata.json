@@ -1,0 +1,6 @@
+{
+  "name": "PaperPilot — Document Editor",
+  "description": "A privacy-first, browser-side PDF studio and document editor powered by pdf-lib with zero server uploads.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
