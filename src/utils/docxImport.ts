@@ -10,7 +10,8 @@ async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
     throw new Error('This browser cannot decompress DOCX files. Try a recent version of Chrome, Edge, or Firefox.');
   }
   try {
-    const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw' as CompressionFormat));
+    const copy = data.slice();
+    const stream = new Blob([copy.buffer as ArrayBuffer]).stream().pipeThrough(new DecompressionStream('deflate-raw' as CompressionFormat));
     return new Uint8Array(await new Response(stream).arrayBuffer());
   } catch {
     throw new Error('The DOCX compression format is not supported by this browser.');
@@ -69,18 +70,19 @@ async function readDocumentXml(file: File): Promise<string> {
 
 function textFromParagraph(paragraph: Element): string {
   const parts: string[] = [];
-  for (const child of Array.from(paragraph.childNodes)) {
-    if (child.nodeType !== Node.ELEMENT_NODE) continue;
-    const element = child as Element;
-    if (element.localName === 'r' || element.localName === 'hyperlink' || element.localName === 'sdt') {
-      parts.push(element.textContent ?? '');
-    } else if (element.localName === 'bookmarkStart' || element.localName === 'bookmarkEnd' || element.localName === 'pPr') {
-      continue;
-    } else if (element.localName === 'r' && element.getElementsByTagNameNS(WORD_NS, 'tab').length) {
-      parts.push('\t');
+  const visit = (node: Node): void => {
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+    const element = node as Element;
+    if (element.namespaceURI !== WORD_NS) return;
+    if (element.localName === 't') parts.push(element.textContent ?? '');
+    else if (element.localName === 'tab') parts.push('\\t');
+    else if (element.localName === 'br' || element.localName === 'cr') parts.push('\\n');
+    else if (element.localName !== 'pPr' && element.localName !== 'rPr') {
+      for (const child of Array.from(element.childNodes)) visit(child);
     }
-  }
-  return parts.join('').replace(/\u00a0/g, ' ');
+  };
+  for (const child of Array.from(paragraph.childNodes)) visit(child);
+  return parts.join('').replace(/\\u00a0/g, ' ');
 }
 
 export interface ImportedWordDraft { title: string; body: string; }
@@ -101,7 +103,13 @@ export async function importDocxAsText(file: File): Promise<ImportedWordDraft> {
     if (/^Heading3$/i.test(style)) return '### ' + text;
     return text;
   });
-  const content = lines.join('\n').trim();
+  const titleIndex = paragraphs.findIndex((paragraph) => {
+    const style = paragraph.getElementsByTagNameNS(WORD_NS, 'pStyle')[0]?.getAttributeNS(WORD_NS, 'val') ?? '';
+    return /^Title$/i.test(style);
+  });
+  const title = titleIndex >= 0 ? textFromParagraph(paragraphs[titleIndex]).trim() : file.name.replace(/\\.docx$/i, '');
+  if (titleIndex >= 0) lines.splice(titleIndex, 1);
+  const content = lines.join('\\n').trim();
   if (!content) throw new Error('No editable text was found in this DOCX.');
-  return { title: file.name.replace(/\.docx$/i, '') || 'Imported document', body: content };
+  return { title: title || 'Imported document', body: content };
 }
