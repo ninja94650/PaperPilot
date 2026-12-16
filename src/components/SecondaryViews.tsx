@@ -39,8 +39,9 @@ interface PictureAsset { id: string; file: File; previewUrl: string; }
 interface StudioSlide { id: string; title: string; body: string; }
 
 function renderWordInline(value: string): React.ReactNode[] {
-  const tokens = value.split(/(\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_|`[^`]+`)/g);
+  const tokens = value.split(/(\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_|`[^`]+`)/g);
   return tokens.map((token, index) => {
+    if (token.startsWith('***') && token.endsWith('***')) return <strong key={index}><em>{token.slice(3, -3)}</em></strong>;
     if ((token.startsWith('**') && token.endsWith('**')) || (token.startsWith('__') && token.endsWith('__'))) return <strong key={index}>{token.slice(2, -2)}</strong>;
     if ((token.startsWith('*') && token.endsWith('*')) || (token.startsWith('_') && token.endsWith('_'))) return <em key={index}>{token.slice(1, -1)}</em>;
     if (token.startsWith('`') && token.endsWith('`')) return <code key={index} className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[0.9em]">{token.slice(1, -1)}</code>;
