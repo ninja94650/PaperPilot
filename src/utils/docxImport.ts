@@ -29,7 +29,8 @@ async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
     let offset = 0;
     for (const chunk of chunks) { result.set(chunk, offset); offset += chunk.byteLength; }
     return result;
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('expanded DOCX')) throw error;
     throw new Error('The DOCX compression format is not supported by this browser.');
   }
 }
@@ -41,9 +42,10 @@ async function readDocumentXml(file: File): Promise<string> {
   const minEocd = Math.max(0, bytes.length - 22 - 0xffff);
   let eocd = -1;
   for (let offset = bytes.length - 22; offset >= minEocd; offset -= 1) {
-    if (read32(view, offset) === 0x06054b50) { eocd = offset; break; }
+    if (read32(view, offset) === 0x06054b50 && offset + 22 + read16(view, offset + 20) === bytes.length) { eocd = offset; break; }
   }
   if (eocd < 0) throw new Error('This file is not a valid DOCX/ZIP package.');
+  if (read16(view, eocd + 4) !== 0 || read16(view, eocd + 6) !== 0 || read16(view, eocd + 8) !== read16(view, eocd + 10)) throw new Error('Multi-disk DOCX packages are not supported.');
   const entryCount = read16(view, eocd + 10);
   const centralOffset = read32(view, eocd + 16);
   if (entryCount > 4096 || centralOffset >= bytes.length) throw new Error('The DOCX package directory is invalid.');
@@ -81,6 +83,7 @@ async function readDocumentXml(file: File): Promise<string> {
   else if (method === 8) xmlBytes = await inflateRaw(compressed);
   else throw new Error('This DOCX uses an unsupported ZIP compression method.');
   if (xmlBytes.byteLength > MAX_XML_BYTES) throw new Error('The expanded DOCX document body is too large.');
+  if (xmlBytes.byteLength !== expandedSize) throw new Error('The DOCX document body failed its size integrity check.');
   return new TextDecoder('utf-8', { fatal: true }).decode(xmlBytes);
 }
 
