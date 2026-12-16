@@ -328,23 +328,56 @@ export async function exportPagesToPdf(
         });
         cursorY -= 24;
       } else if (block.kind === 'image') {
-        page.drawRectangle({
-          x: marginX,
-          y: cursorY - 40,
-          width: contentWidth,
-          height: 50,
-          color: rgb(0.95, 0.95, 0.99),
-          borderColor: rgb(0.78, 0.77, 0.85),
-          borderWidth: 0.75,
-        });
-        page.drawText(block.text, {
-          x: marginX + 14,
-          y: cursorY - 20,
-          size: 10,
-          font: fontRegular,
-          color: rgb(0.35, 0.37, 0.46),
-        });
-        cursorY -= 62;
+        if (block.imageData) {
+          try {
+            const response = await fetch(block.imageData);
+            if (!response.ok) throw new Error('Unable to read inserted image');
+            const imageBytes = new Uint8Array(await response.arrayBuffer());
+            const embedded = block.imageData.startsWith('data:image/png')
+              ? await pdfDoc.embedPng(imageBytes)
+              : block.imageData.startsWith('data:image/jpeg')
+                ? await pdfDoc.embedJpg(imageBytes)
+                : null;
+            if (embedded) {
+              const maxImageWidth = contentWidth;
+              const maxImageHeight = 190;
+              const scale = Math.min(
+                maxImageWidth / embedded.width,
+                maxImageHeight / embedded.height,
+                1,
+              );
+              const imageWidth = embedded.width * scale;
+              const imageHeight = embedded.height * scale;
+              page.drawImage(embedded, {
+                x: marginX,
+                y: cursorY - imageHeight + 12,
+                width: imageWidth,
+                height: imageHeight,
+              });
+              cursorY -= imageHeight + 20;
+            } else {
+              page.drawText('Unsupported image format', {
+                x: marginX,
+                y: cursorY,
+                size: 9,
+                font: fontRegular,
+                color: rgb(0.7, 0.15, 0.15),
+              });
+              cursorY -= 20;
+            }
+          } catch {
+            throw new Error(`Unable to embed image "${block.text}" on page ${pageIndex + 1}.`);
+          }
+        } else {
+          page.drawText('Image unavailable — please reinsert before export', {
+            x: marginX,
+            y: cursorY,
+            size: 9,
+            font: fontRegular,
+            color: rgb(0.7, 0.15, 0.15),
+          });
+          cursorY -= 20;
+        }
       }
     }
 
