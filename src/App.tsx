@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { AdminPortal } from './components/AdminPortal';
 import { DashboardBento } from './components/DashboardBento';
-import { PdfStudio } from './components/PdfStudio';
-import { SecondaryViews } from './components/SecondaryViews';
+const PdfStudio = lazy(() => import('./components/PdfStudio').then((module) => ({ default: module.PdfStudio })));
+const SecondaryViews = lazy(() => import('./components/SecondaryViews').then((module) => ({ default: module.SecondaryViews })));
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import {
@@ -450,6 +450,7 @@ export default function App() {
               isSyncing={isSyncing}
             />
           ) : activeRoute === 'pdf-studio' ? (
+            <Suspense fallback={<div className="flex-1 grid place-items-center text-sm text-slate-500">Loading PDF Studio…</div>}>
             <PdfStudio
               documentName={documentName}
               documentSize={documentSize}
@@ -468,9 +469,11 @@ export default function App() {
                 handleClearLocalWorkspace();
               }}
             />
+            </Suspense>
           ) : activeRoute === 'admin' ? (
             <AdminPortal onDocumentsChanged={refreshBackendState} />
           ) : (
+            <Suspense fallback={<div className="flex-1 grid place-items-center text-sm text-slate-500">Loading Studio…</div>}>
             <SecondaryViews
               route={activeRoute}
               documentName={documentName}
@@ -489,6 +492,7 @@ export default function App() {
               onLogJob={(tool, label, count) => handleRecordRevision(label, count, tool)}
               onClearLocalWorkspace={handleClearLocalWorkspace}
             />
+            </Suspense>
           )}
         </main>
       </div>
