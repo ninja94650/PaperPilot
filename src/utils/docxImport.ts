@@ -12,7 +12,23 @@ async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
   try {
     const copy = data.slice();
     const stream = new Blob([copy.buffer as ArrayBuffer]).stream().pipeThrough(new DecompressionStream('deflate-raw' as CompressionFormat));
-    return new Uint8Array(await new Response(stream).arrayBuffer());
+    const reader = stream.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_XML_BYTES) {
+        await reader.cancel();
+        throw new Error('The expanded DOCX document body is too large.');
+      }
+      chunks.push(value);
+    }
+    const result = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) { result.set(chunk, offset); offset += chunk.byteLength; }
+    return result;
   } catch {
     throw new Error('The DOCX compression format is not supported by this browser.');
   }
@@ -75,14 +91,14 @@ function textFromParagraph(paragraph: Element): string {
     const element = node as Element;
     if (element.namespaceURI !== WORD_NS) return;
     if (element.localName === 't') parts.push(element.textContent ?? '');
-    else if (element.localName === 'tab') parts.push('\\t');
-    else if (element.localName === 'br' || element.localName === 'cr') parts.push('\\n');
+    else if (element.localName === 'tab') parts.push('\t');
+    else if (element.localName === 'br' || element.localName === 'cr') parts.push('\n');
     else if (element.localName !== 'pPr' && element.localName !== 'rPr') {
       for (const child of Array.from(element.childNodes)) visit(child);
     }
   };
   for (const child of Array.from(paragraph.childNodes)) visit(child);
-  return parts.join('').replace(/\\u00a0/g, ' ');
+  return parts.join('').replace(/\u00a0/g, ' ');
 }
 
 export interface ImportedWordDraft { title: string; body: string; }
@@ -107,9 +123,9 @@ export async function importDocxAsText(file: File): Promise<ImportedWordDraft> {
     const style = paragraph.getElementsByTagNameNS(WORD_NS, 'pStyle')[0]?.getAttributeNS(WORD_NS, 'val') ?? '';
     return /^Title$/i.test(style);
   });
-  const title = titleIndex >= 0 ? textFromParagraph(paragraphs[titleIndex]).trim() : file.name.replace(/\\.docx$/i, '');
+  const title = titleIndex >= 0 ? textFromParagraph(paragraphs[titleIndex]).trim() : file.name.replace(/\.docx$/i, '');
   if (titleIndex >= 0) lines.splice(titleIndex, 1);
-  const content = lines.join('\\n').trim();
+  const content = lines.join('\n').trim();
   if (!content) throw new Error('No editable text was found in this DOCX.');
   return { title: title || 'Imported document', body: content };
 }
