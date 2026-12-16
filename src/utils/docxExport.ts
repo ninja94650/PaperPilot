@@ -1,20 +1,49 @@
 import { createOfficeZip, downloadOfficeFile, escapeXml } from './officePackage';
 
+function inlineRuns(value: string): string {
+  const pattern = /(\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_|\`[^\`]+\`)/g;
+  const runs: string[] = [];
+  let cursor = 0;
+  for (const match of value.matchAll(pattern)) {
+    const index = match.index ?? 0;
+    if (index > cursor) runs.push(run(value.slice(cursor, index)));
+    const token = match[0];
+    if (token.startsWith('**') || token.startsWith('__')) {
+      runs.push(run(token.slice(2, -2), 'bold'));
+    } else if (token.startsWith('`')) {
+      runs.push(run(token.slice(1, -1), 'code'));
+    } else {
+      runs.push(run(token.slice(1, -1), 'italic'));
+    }
+    cursor = index + token.length;
+  }
+  if (cursor < value.length) runs.push(run(value.slice(cursor)));
+  return runs.join('');
+}
+
+function run(value: string, format: 'bold' | 'italic' | 'code' | 'plain' = 'plain'): string {
+  const properties = format === 'bold' ? '<w:rPr><w:b/></w:rPr>'
+    : format === 'italic' ? '<w:rPr><w:i/></w:rPr>'
+      : format === 'code' ? '<w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/><w:shd w:fill="F2F4F7"/></w:rPr>'
+        : '';
+  return `<w:r>${properties}<w:t xml:space="preserve">${escapeXml(value)}</w:t></w:r>`;
+}
+
 function paragraph(line: string): string {
   const trimmed = line.trim();
   if (!trimmed) return '<w:p/>';
-  const heading = /^(#{1,3})\s+(.+)$/.exec(trimmed);
-  const bullet = /^[-*+]\s+(.+)$/.exec(trimmed);
-  const numbered = /^\d+[.)]\s+(.+)$/.exec(trimmed);
+  const heading = /^(#{1,3})\\s+(.+)$/.exec(trimmed);
+  const bullet = /^[-*+]\\s+(.+)$/.exec(trimmed);
+  const numbered = /^\\d+[.)]\\s+(.+)$/.exec(trimmed);
   const text = heading?.[2] ?? bullet?.[1] ?? numbered?.[1] ?? trimmed;
   const style = heading ? `<w:pPr><w:pStyle w:val="Heading${heading[1].length}"/></w:pPr>` : '';
   const prefix = bullet ? '• ' : numbered ? '‣ ' : '';
-  return `<w:p>${style}<w:r><w:t xml:space="preserve">${escapeXml(prefix + text)}</w:t></w:r></w:p>`;
+  return `<w:p>${style}${prefix ? run(prefix) : ''}${inlineRuns(text)}</w:p>`;
 }
 
 export function exportWordDraftAsDocx(title: string, body: string): void {
   const safeTitle = title.trim() || 'Untitled document';
-  const paragraphs = [`<w:p><w:pPr><w:pStyle w:val="Title"/></w:pPr><w:r><w:t>${escapeXml(safeTitle)}</w:t></w:r></w:p>`, ...body.split(/\r?\n/).map(paragraph)].join('');
+  const paragraphs = [`<w:p><w:pPr><w:pStyle w:val="Title"/></w:pPr>${run(safeTitle, 'bold')}</w:p>`, ...body.split(/\\r?\\n/).map(paragraph)].join('');
   const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paragraphs}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>`;
   const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
