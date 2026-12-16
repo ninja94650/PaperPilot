@@ -1,28 +1,52 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
+  Bold,
   Clock,
+  ChevronDown,
+  ChevronUp,
   Download,
   FileEdit,
   FileText,
   FolderOpen,
+  Heading2,
+  Italic,
   GitMerge,
   Images,
   Lock,
   LogIn,
   LogOut,
   Presentation,
+  Plus,
   RotateCw,
   Scissors,
   ShieldCheck,
   Stamp,
   Trash2,
   Upload,
+  List,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import type { ApiJobRecord } from '../lib/workspaceApi';
 import type { DocumentRecord, NavRoute, RevisionEntry } from '../types/paperpilot';
 import { exportPagesToPdf, imagesToPdf } from '../utils/pdfEngine';
+
+interface PictureAsset { id: string; file: File; previewUrl: string; }
+interface StudioSlide { id: string; title: string; body: string; }
+
+function readLocalText(key: string, fallback: string): string {
+  try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; }
+}
+
+function readLocalDraft<T>(key: string, fallback: T): T {
+  try { const raw = localStorage.getItem(key); return raw ? (JSON.parse(raw) as T) : fallback; } catch { return fallback; }
+}
+
+function downloadTextFile(filename: string, content: string, mimeType: string) {
+  const url = URL.createObjectURL(new Blob([content], { type: mimeType }));
+  const anchor = document.createElement('a'); anchor.href = url; anchor.download = filename; anchor.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 interface SecondaryViewsProps {
   route: Exclude<NavRoute, 'pdf-studio'>;
@@ -38,6 +62,7 @@ interface SecondaryViewsProps {
   onOpenDocumentInStudio: (name: string, size: string) => void;
   onDeleteDocument: (id: string) => void;
   onSendDraftToPdfStudio: (title: string, bodyLines: string[]) => void;
+  onSendSlidesToPdfStudio: (slides: { title: string; body: string }[]) => void;
   onLogJob: (tool: string, label: string, pageCount: number) => void;
   onClearLocalWorkspace: () => Promise<void>;
 }
@@ -108,39 +133,59 @@ export function SecondaryViews({
   onOpenDocumentInStudio,
   onDeleteDocument,
   onSendDraftToPdfStudio,
+  onSendSlidesToPdfStudio,
   onLogJob,
   onClearLocalWorkspace,
 }: SecondaryViewsProps) {
   const { user, isNinjaAdmin, signIn, signOut } = useAuth();
   const [toolFilter, setToolFilter] = useState<'All' | 'Organize' | 'Protect' | 'Studio'>('All');
-  const [draftTitle, setDraftTitle] = useState('Q1 Executive Memo');
-  const [draftText, setDraftText] = useState(
-    'PaperPilot runs document editing and PDF assembly locally inside the browser without uploading files to external servers.\n\nNext Milestones:\n1. Finalize Q4 board financials and sign off.\n2. Archive approved PDF copies in local library.',
-  );
-  const [imageFiles, setImageFiles] = useState<File[]>([]);
+  const [draftTitle, setDraftTitle] = useState(() => readLocalText('paperpilot-word-title', 'Q1 Executive Memo'));
+  const [draftText, setDraftText] = useState(() => readLocalText('paperpilot-word-body', 'Start writing your document here.\n\nUse **bold**, *italic*, ## headings, and - bullets.'));
+  const wordTextAreaRef = useRef<HTMLTextAreaElement>(null);
+  const [imageFiles, setImageFiles] = useState<PictureAsset[]>([]);
   const [imageStatus, setImageStatus] = useState<string>('');
   const [isConverting, setIsConverting] = useState(false);
+  const [slides, setSlides] = useState<StudioSlide[]>(() => readLocalDraft('paperpilot-presentation-slides', [
+    { id: 'slide-1', title: 'Your presentation title', body: 'Introduce the topic and the outcome you want your audience to remember.' },
+    { id: 'slide-2', title: 'Key points', body: 'Add the most important facts, decisions, or milestones.' },
+    { id: 'slide-3', title: 'Next steps', body: 'Summarize actions, owners, and what happens next.' },
+  ]));
+  const [activeSlideId, setActiveSlideId] = useState('slide-1');
+  const [slideStatus, setSlideStatus] = useState('');
+  const activeSlide = slides.find((slide) => slide.id === activeSlideId) ?? slides[0];
 
-  const handleImageSelection = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const selected = Array.from(e.target.files || []).filter(
-      (f) =>
-        f.type === 'image/png' ||
-        f.type === 'image/jpeg' ||
-        /\.(png|jpe?g)$/i.test(f.name),
-    );
-    if (selected.length) {
-      setImageFiles((prev) => [...prev, ...selected]);
-      setImageStatus('');
-    }
+  useEffect(() => {
+    try { localStorage.setItem('paperpilot-word-title', draftTitle); localStorage.setItem('paperpilot-word-body', draftText); } catch { /* local editing remains available */ }
+  }, [draftTitle, draftText]);
+  useEffect(() => {
+    try { localStorage.setItem('paperpilot-presentation-slides', JSON.stringify(slides)); } catch { /* local editing remains available */ }
+  }, [slides]);
+
+    const handleImageSelection = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(e.target.files || []);
     e.target.value = '';
+    const accepted = selected.filter((file) => file.type.startsWith('image/') && /\.(png|jpe?g|webp)$/i.test(file.name));
+    const rejected = selected.length - accepted.length;
+    const oversized = accepted.filter((file) => file.size > 20 * 1024 * 1024);
+    const ready = accepted.filter((file) => file.size <= 20 * 1024 * 1024);
+    try {
+      const assets = await Promise.all(ready.map((file) => new Promise<PictureAsset>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === 'string' ? resolve({ id: file.name + '-' + file.size + '-' + file.lastModified + '-' + Math.random(), file, previewUrl: reader.result }) : reject(new Error('Could not preview ' + file.name));
+        reader.onerror = () => reject(new Error('Could not read ' + file.name));
+        reader.readAsDataURL(file);
+      })));
+      setImageFiles((prev) => [...prev, ...assets]);
+      setImageStatus([assets.length ? 'Added ' + assets.length + ' image(s).' : '', rejected ? rejected + ' unsupported file(s) skipped.' : '', oversized.length ? oversized.length + ' file(s) exceeded the 20 MB limit.' : ''].filter(Boolean).join(' '));
+    } catch (error) { setImageStatus(error instanceof Error ? error.message : 'Unable to read selected images.'); }
   };
 
-  const handleConvertImages = async () => {
+    const handleConvertImages = async () => {
     if (!imageFiles.length) return;
     setIsConverting(true);
     setImageStatus('');
     try {
-      const result = await imagesToPdf(imageFiles, 'paperpilot-images.pdf');
+      const result = await imagesToPdf(imageFiles.map((asset) => asset.file), 'paperpilot-images.pdf');
       setImageStatus(`Exported ${result.filename} (${result.pageCount} page${result.pageCount === 1 ? '' : 's'}).`);
       onLogJob('image-to-pdf', `Converted ${imageFiles.length} image(s) to PDF`, result.pageCount);
     } catch (err) {
@@ -150,29 +195,53 @@ export function SecondaryViews({
     }
   };
 
-  const handleExportWordDraft = async () => {
-    const lines = draftText.split('\n').filter((l) => l.trim().length > 0);
-    await exportPagesToPdf(`${draftTitle.trim().replace(/[^a-zA-Z0-9_-]+/g, '_') || 'Draft'}.pdf`, [
-      {
-        id: `export-draft-${Date.now()}`,
-        title: draftTitle.trim() || 'Draft',
-        rot: 0,
-        watermark: false,
-        drawings: [],
-        blocks: [
-          { id: 'dh', kind: 'heading', text: draftTitle.trim() || 'Draft' },
-          ...lines.map((line, i) => ({
-            id: `dp-${i}`,
-            kind: 'paragraph' as const,
-            text: line.trim(),
-          })),
-        ],
-      },
-    ]);
-    onLogJob('word-to-pdf', `Exported draft "${draftTitle}" to PDF`, 1);
+  const insertWordFormatting = (prefix: string, suffix = prefix) => {
+    const field = wordTextAreaRef.current;
+    if (!field) return;
+    const start = field.selectionStart, end = field.selectionEnd;
+    const selected = draftText.slice(start, end) || 'text';
+    setDraftText(draftText.slice(0, start) + prefix + selected + suffix + draftText.slice(end));
+    requestAnimationFrame(() => { field.focus(); field.setSelectionRange(start + prefix.length, start + prefix.length + selected.length); });
   };
 
-  if (route === 'dashboard') {
+  const exportWordDraft = (format: 'md' | 'txt' | 'html') => {
+    const safeTitle = draftTitle.trim().replace(/[^a-zA-Z0-9_-]+/g, '_') || 'PaperPilot_Draft';
+    if (format === 'html') {
+      const escaped = draftText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const title = draftTitle.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      downloadTextFile(safeTitle + '.html', '<!doctype html><html lang="en"><meta charset="utf-8"><title>' + title + '</title><body><h1>' + title + '</h1><pre style="white-space:pre-wrap;font:16px/1.6 Arial,sans-serif">' + escaped + '</pre></body></html>', 'text/html;charset=utf-8');
+    } else {
+      downloadTextFile(safeTitle + '.' + format, format === 'txt' ? draftText.replace(/[*#_]/g, '') : draftText, format === 'md' ? 'text/markdown;charset=utf-8' : 'text/plain;charset=utf-8');
+    }
+    onLogJob('word-export-' + format, 'Downloaded Word Studio draft as ' + format.toUpperCase(), 1);
+  };
+
+  const addSlide = () => {
+    const slide = { id: 'slide-' + Date.now(), title: 'Slide ' + (slides.length + 1), body: 'Add your talking points here.' };
+    setSlides((prev) => [...prev, slide]); setActiveSlideId(slide.id); setSlideStatus('Slide added · saved locally');
+  };
+  const updateActiveSlide = (patch: Partial<StudioSlide>) => {
+    if (!activeSlide) return;
+    setSlides((prev) => prev.map((slide) => slide.id === activeSlide.id ? { ...slide, ...patch } : slide));
+    setSlideStatus('Draft saved locally');
+  };
+  const moveSlide = (index: number, direction: -1 | 1) => {
+    const target = index + direction; if (target < 0 || target >= slides.length) return;
+    setSlides((prev) => { const next = [...prev]; [next[index], next[target]] = [next[target], next[index]]; return next; });
+  };
+  const presentationPages = slides.map((slide, index) => ({
+    id: slide.id, title: slide.title || 'Slide ' + (index + 1), rot: 0, watermark: false, drawings: [],
+    blocks: [{ id: slide.id + '-heading', kind: 'heading' as const, text: slide.title || 'Slide ' + (index + 1) }, ...slide.body.split('\n').filter(Boolean).map((line, lineIndex) => ({ id: slide.id + '-line-' + lineIndex, kind: 'paragraph' as const, text: line }))],
+  }));
+  const exportPresentationPdf = async () => {
+    if (!presentationPages.length) return;
+    const result = await exportPagesToPdf('paperpilot-presentation-handout.pdf', presentationPages);
+    setSlideStatus('Exported ' + result.pageCount + ' slides as a PDF handout.');
+    onLogJob('presentation-to-pdf', 'Exported ' + result.pageCount + '-slide PDF handout', result.pageCount);
+  };
+  const sendSlidesToPdfStudio = () => onSendSlidesToPdfStudio(slides.map(({ title, body }) => ({ title, body })));
+
+    if (route === 'dashboard') {
     return (
       <div className="flex-1 px-4 sm:px-6 py-6 max-w-7xl w-full mx-auto flex flex-col gap-6">
         <section className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
