@@ -666,9 +666,9 @@ export function PdfStudio({
   }
 
   return (
-    <div className="flex-1 px-4 sm:px-6 py-5 max-w-7xl w-full mx-auto flex flex-col gap-4">
+    <div className="flex-1 w-full max-w-[1680px] mx-auto px-3 sm:px-5 xl:px-7 py-4 sm:py-6 flex flex-col gap-4 sm:gap-5">
       {/* Studio Header & Action Bar */}
-      <section className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl px-4 py-3">
+      <section className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/80 dark:border-dark-outline-variant rounded-2xl px-4 sm:px-5 py-4 shadow-sm">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-9 h-9 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant text-light-error dark:text-dark-error flex items-center justify-center shrink-0">
             <FileText className="w-[18px] h-[18px]" aria-hidden="true" />
@@ -797,7 +797,7 @@ export function PdfStudio({
       {/* PDF Editor Tabbed Ribbon */}
       <section
         aria-label="PDF editor ribbon"
-        className="bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl overflow-hidden"
+        className="bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/80 dark:border-dark-outline-variant rounded-2xl overflow-hidden shadow-sm"
       >
         {/* Ribbon Tab Strip */}
         <div
@@ -1072,11 +1072,11 @@ export function PdfStudio({
       </section>
 
       {/* Live Scrollable 3-Pane PDF Editor */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 xl:gap-4 items-start">
         {/* Left Rail: Live Scrollable Page Thumbnails */}
         <aside
           aria-label="Page thumbnails"
-          className="xl:col-span-2 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-3 flex xl:flex-col gap-2.5 overflow-x-auto xl:overflow-y-auto xl:max-h-[640px]"
+          className="xl:col-span-2 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/80 dark:border-dark-outline-variant rounded-2xl p-3 flex xl:flex-col gap-2.5 overflow-x-auto xl:overflow-y-auto xl:max-h-[calc(100vh-330px)] xl:min-h-[520px] shadow-sm"
         >
           <div className="hidden xl:flex items-center justify-between pb-1.5 border-b border-light-outline-variant dark:border-dark-outline-variant shrink-0">
             <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tracking-wider">
@@ -1129,7 +1129,7 @@ export function PdfStudio({
         {/* Center: Live Scrollable Multi-Page PDF Canvas */}
         <section
           aria-label="Scrollable PDF canvas"
-          className="xl:col-span-7 bg-light-surface-container-low dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-4 sm:p-5 flex flex-col items-center gap-5 xl:max-h-[640px] xl:overflow-y-auto"
+          className="xl:col-span-8 bg-slate-100 dark:bg-[#0b0d14] border border-light-outline-variant/80 dark:border-dark-outline-variant rounded-2xl p-4 sm:p-6 flex flex-col items-center gap-5 xl:max-h-[calc(100vh-330px)] xl:min-h-[520px] xl:overflow-y-auto shadow-inner"
         >
           <div
             className="w-full flex flex-col items-center gap-5 transition-transform duration-150"
@@ -1430,7 +1430,7 @@ export function PdfStudio({
         {/* Right Rail: Ultron-style Studio Inspector */}
         <aside
           aria-label="Document properties"
-          className="xl:col-span-3 ultron-glow-active bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-4 flex flex-col gap-4"
+          className="xl:col-span-2 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/80 dark:border-dark-outline-variant rounded-2xl p-3 sm:p-4 flex flex-col gap-4 xl:max-h-[calc(100vh-330px)] xl:overflow-y-auto shadow-sm"
         >
           <div className="flex flex-col gap-1">
             <span className="font-mono text-[11px] text-light-primary dark:text-dark-primary tracking-wider">
@@ -1600,7 +1600,7 @@ export function PdfStudio({
       </div>
 
       {/* Bottom Status Bar */}
-      <footer className="flex flex-wrap items-center justify-between gap-2 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl px-4 py-2 font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+      <footer className="flex flex-wrap items-center justify-between gap-2 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/80 dark:border-dark-outline-variant rounded-xl px-4 py-2.5 font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
         <span>
           Page {safeActiveIdx + 1} of {pages.length} · pdf-lib Browser Engine
         </span>
