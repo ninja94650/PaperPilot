@@ -150,6 +150,7 @@ export function SecondaryViews({
   const [toolFilter, setToolFilter] = useState<'All' | 'Organize' | 'Protect' | 'Studio'>('All');
   const [draftTitle, setDraftTitle] = useState(() => readLocalText('paperpilot-word-title', 'Q1 Executive Memo'));
   const [draftText, setDraftText] = useState(() => readLocalText('paperpilot-word-body', 'Start writing your document here.\n\nUse **bold**, *italic*, ## headings, and - bullets.'));
+  const [wordStatus, setWordStatus] = useState('');
   const wordTextAreaRef = useRef<HTMLTextAreaElement>(null);
   const [imageFiles, setImageFiles] = useState<PictureAsset[]>([]);
   const [imageStatus, setImageStatus] = useState<string>('');
@@ -216,9 +217,10 @@ export function SecondaryViews({
   const handleExportWordDocx = () => {
     try {
       exportWordDraftAsDocx(draftTitle, draftText);
+      setWordStatus('Downloaded editable Word document (.docx). Text and basic headings/lists are included; advanced Word layout and media are not yet supported.');
       onLogJob('word-export-docx', 'Exported Word Studio draft as DOCX', 1);
     } catch (error) {
-      setSlideStatus(error instanceof Error ? error.message : 'Unable to create DOCX file.');
+      setWordStatus(error instanceof Error ? error.message : 'Unable to create DOCX file.');
     }
   };
 
@@ -464,6 +466,7 @@ export function SecondaryViews({
             <button type="button" onClick={() => onSendDraftToPdfStudio(draftTitle, draftText.split('\n'))} className="px-4 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container text-xs font-medium cursor-pointer">Open in PDF Studio</button>
           </div>
         </div>
+        {wordStatus && <p role="status" className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">{wordStatus}</p>}
         <div className="rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low p-3 flex flex-col gap-3">
           <input type="text" value={draftTitle} onChange={(event) => setDraftTitle(event.target.value)} placeholder="Document title" className="w-full rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface px-4 py-3 font-headline text-lg font-semibold text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:border-light-primary" />
           <div className="flex flex-wrap items-center gap-1.5 border-y border-light-outline-variant dark:border-dark-outline-variant py-2">
