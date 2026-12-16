@@ -116,6 +116,7 @@ export function PdfStudio({
   const pageRefs = useRef<(HTMLElement | null)[]>([]);
   const openPdfInputRef = useRef<HTMLInputElement>(null);
   const mergePdfInputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
 
   const safeActiveIdx = Math.min(activePageIdx, Math.max(0, pages.length - 1));
   const currentPage = pages[safeActiveIdx] ?? pages[0];
@@ -220,16 +221,53 @@ export function PdfStudio({
     );
   };
 
-  const handleAddImage = () => {
-    addBlockToActivePage(
-      {
-        id: `blk-${Date.now()}`,
-        kind: 'image',
-        text: 'Embedded Image Block (240 × 140 px)',
-      },
-      'Edited · Image placed',
-      `Image placeholder inserted on Page ${safeActiveIdx + 1}`,
-    );
+  const handleAddImage = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    const isPng = file.type === 'image/png' || file.name.toLowerCase().endsWith('.png');
+    const isJpeg =
+      file.type === 'image/jpeg' ||
+      /\\.jpe?g$/i.test(file.name);
+    if (!isPng && !isJpeg) {
+      setStatusBadge('Image not supported');
+      setStatusTone('warning');
+      setRibbonNote('Choose a PNG or JPEG image. WebP and other formats are not supported here yet.');
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setStatusBadge('Image too large');
+      setStatusTone('warning');
+      setRibbonNote('Choose an image smaller than 8 MB to keep the browser workspace responsive.');
+      return;
+    }
+
+    try {
+      const imageData = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () =>
+          typeof reader.result === 'string'
+            ? resolve(reader.result)
+            : reject(new Error('Unable to read image.'));
+        reader.onerror = () => reject(new Error('Unable to read image.'));
+        reader.readAsDataURL(file);
+      });
+      addBlockToActivePage(
+        {
+          id: `blk-${Date.now()}`,
+          kind: 'image',
+          text: file.name,
+          imageData,
+        },
+        'Edited · Image inserted',
+        `Inserted ${file.name} on Page ${safeActiveIdx + 1}; image data stays in this browser session until saved or exported.`,
+      );
+    } catch {
+      setStatusBadge('Image import failed');
+      setStatusTone('warning');
+      setRibbonNote('The selected image could not be read. Try another PNG or JPEG file.');
+    }
   };
 
   const handleAddLink = () => {
@@ -725,6 +763,13 @@ export function PdfStudio({
             className="sr-only"
             onChange={handleMergePdfFile}
           />
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/png,image/jpeg,.png,.jpg,.jpeg"
+            className="sr-only"
+            onChange={handleAddImage}
+          />
 
           {/* Undo / Redo */}
           <div className="flex items-center rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container p-0.5">
@@ -851,7 +896,7 @@ export function PdfStudio({
               </button>
               <button
                 type="button"
-                onClick={handleAddImage}
+                onClick={() => imageInputRef.current?.click()}
                 className={ribbonToolBtnClass(false)}
               >
                 <ImageIcon className="w-3.5 h-3.5" />
@@ -1296,12 +1341,25 @@ export function PdfStudio({
                       )}
 
                       {block.kind === 'image' && (
-                        <div className="rounded-lg border border-light-outline-variant bg-light-surface-container-low p-3 flex items-center gap-3">
-                          <ImageIcon className="w-5 h-5 text-light-primary shrink-0" />
-                          <span className="font-mono text-[11px] text-light-on-surface-variant">
+                        <figure className="max-w-full rounded-lg border border-light-outline-variant bg-light-surface-container-low p-2">
+                          {block.imageData ? (
+                            <img
+                              src={block.imageData}
+                              alt={block.text || 'Inserted document image'}
+                              className="block max-h-64 max-w-full object-contain rounded"
+                            />
+                          ) : (
+                            <div className="flex items-center gap-3 p-2">
+                              <ImageIcon className="w-5 h-5 text-light-primary shrink-0" />
+                              <span className="font-mono text-[11px] text-light-on-surface-variant">
+                                Image data unavailable — remove and insert the image again.
+                              </span>
+                            </div>
+                          )}
+                          <figcaption className="mt-1 truncate px-1 font-mono text-[10px] text-light-on-surface-variant">
                             {block.text}
-                          </span>
-                        </div>
+                          </figcaption>
+                        </figure>
                       )}
 
                       {block.kind === 'link' && (
