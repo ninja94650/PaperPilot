@@ -1,14 +1,16 @@
 import { createOfficeZip, downloadOfficeFile, escapeXml } from './officePackage';
 
 function inlineRuns(value: string): string {
-  const pattern = /(\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_|\`[^\`]+\`)/g;
+  const pattern = /(\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_|\`[^\`]+\`)/g;
   const runs: string[] = [];
   let cursor = 0;
   for (const match of value.matchAll(pattern)) {
     const index = match.index ?? 0;
     if (index > cursor) runs.push(run(value.slice(cursor, index)));
     const token = match[0];
-    if (token.startsWith('**') || token.startsWith('__')) {
+    if (token.startsWith('***')) {
+      runs.push(run(token.slice(3, -3), 'boldItalic'));
+    } else if (token.startsWith('**') || token.startsWith('__')) {
       runs.push(run(token.slice(2, -2), 'bold'));
     } else if (token.startsWith('`')) {
       runs.push(run(token.slice(1, -1), 'code'));
@@ -21,9 +23,10 @@ function inlineRuns(value: string): string {
   return runs.join('');
 }
 
-function run(value: string, format: 'bold' | 'italic' | 'code' | 'plain' = 'plain'): string {
+function run(value: string, format: 'bold' | 'italic' | 'boldItalic' | 'code' | 'plain' = 'plain'): string {
   const properties = format === 'bold' ? '<w:rPr><w:b/></w:rPr>'
     : format === 'italic' ? '<w:rPr><w:i/></w:rPr>'
+      : format === 'boldItalic' ? '<w:rPr><w:b/><w:i/></w:rPr>'
       : format === 'code' ? '<w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/><w:shd w:fill="F2F4F7"/></w:rPr>'
         : '';
   return `<w:r>${properties}<w:t xml:space="preserve">${escapeXml(value)}</w:t></w:r>`;
