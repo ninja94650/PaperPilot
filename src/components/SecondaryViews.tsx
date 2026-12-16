@@ -124,13 +124,6 @@ const TOOL_CARDS = [
     route: 'pdf-studio' as NavRoute,
     icon: Stamp,
   },
-  {
-    title: 'Password Protection (Unavailable)',
-    desc: 'Real PDF encryption is not yet supported by the current browser export engine.',
-    category: 'Protect',
-    route: 'pdf-studio' as NavRoute,
-    icon: Lock,
-  },
 ];
 
 export function SecondaryViews({
@@ -175,9 +168,8 @@ export function SecondaryViews({
     try { localStorage.setItem('paperpilot-presentation-slides', JSON.stringify(slides)); } catch { /* local editing remains available */ }
   }, [slides]);
 
-    const handleImageSelection = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const selected = Array.from(e.target.files || []);
-    e.target.value = '';
+    const handleImageSelection = async (files: FileList | File[]) => {
+    const selected = Array.from(files);
     const accepted = selected.filter((file) => /\.(png|jpe?g|webp)$/i.test(file.name) && (!file.type || file.type.startsWith('image/')));
     const rejected = selected.length - accepted.length;
     const oversized = accepted.filter((file) => file.size > 20 * 1024 * 1024);
@@ -491,10 +483,10 @@ export function SecondaryViews({
             <button type="button" disabled={!imageFiles.length || isConverting} onClick={handleConvertImages} className="inline-flex items-center gap-2 px-4 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container text-xs font-medium cursor-pointer disabled:opacity-50"><Download className="w-4 h-4" /><span>{isConverting ? 'Converting...' : 'Export ' + imageFiles.length + ' image(s) to PDF'}</span></button>
           </div>
         </div>
-        <label className="rounded-xl border border-dashed border-light-outline dark:border-dark-outline bg-light-surface-container-lowest dark:bg-dark-surface-container-low p-8 flex flex-col items-center text-center gap-3 cursor-pointer hover:border-light-primary dark:hover:border-dark-primary transition-colors">
+        <label onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); void handleImageSelection(event.dataTransfer.files); }} className="rounded-xl border border-dashed border-light-outline dark:border-dark-outline bg-light-surface-container-lowest dark:bg-dark-surface-container-low p-8 flex flex-col items-center text-center gap-3 cursor-pointer hover:border-light-primary dark:hover:border-dark-primary transition-colors">
           <div className="w-11 h-11 rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant text-light-primary dark:text-dark-primary flex items-center justify-center"><Upload className="w-5 h-5" /></div>
           <div><p className="text-sm font-medium text-light-on-surface dark:text-dark-on-surface">Add images to your conversion queue</p><p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">Each image becomes one centered A4 page · 20 MB maximum per image · no upload</p></div>
-          <input type="file" multiple accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" onChange={handleImageSelection} className="sr-only" />
+          <input type="file" multiple accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" onChange={(event) => { if (event.target.files) void handleImageSelection(event.target.files); event.target.value = ''; }} className="sr-only" />
         </label>
         {imageStatus && <p role="status" className="font-mono text-xs text-light-success dark:text-dark-success">{imageStatus}</p>}
         {imageFiles.length > 0 ? (
