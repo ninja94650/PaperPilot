@@ -656,7 +656,7 @@ export async function imagesToPdf(
   outputFilename = 'paperpilot-images.pdf',
 ): Promise<{ pageCount: number; filename: string }> {
   if (!files.length) {
-    throw new Error('Select at least one PNG or JPEG image.');
+    throw new Error('Select at least one PNG, JPEG, or WebP image.');
   }
 
   const pdfDoc = await PDFDocument.create();
@@ -665,20 +665,53 @@ export async function imagesToPdf(
   const a4Width = 595.28;
   const a4Height = 841.89;
   const margin = 36;
+  const maxFileBytes = 20 * 1024 * 1024;
+  const maxImagePixels = 40_000_000;
+  const maxImageDimension = 16_000;
 
   for (const file of files) {
+    if (file.size > maxFileBytes) {
+      throw new Error(`"${file.name}" exceeds the 20 MB per-image limit.`);
+    }
+
     const lower = file.name.toLowerCase();
     const isPng = file.type === 'image/png' || lower.endsWith('.png');
+    const isJpeg = file.type === 'image/jpeg' || lower.endsWith('.jpg') || lower.endsWith('.jpeg');
     const isWebp = file.type === 'image/webp' || lower.endsWith('.webp');
-    let embedded;
-    if (isPng) {
-      embedded = await pdfDoc.embedPng(new Uint8Array(await file.arrayBuffer()));
-    } else if (isWebp) {
-      if (typeof createImageBitmap !== 'function') {
-        throw new Error('This browser cannot decode WebP images. Convert the image to PNG or JPEG and try again.');
+    if (!isPng && !isJpeg && !isWebp) {
+      throw new Error(`"${file.name}" is not a supported PNG, JPEG, or WebP image.`);
+    }
+    if (file.type && !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      throw new Error(`"${file.name}" has an unsupported image MIME type.`);
+    }
+
+    let bitmap: ImageBitmap | undefined;
+    try {
+      if (typeof createImageBitmap === 'function') {
+        bitmap = await createImageBitmap(file);
+        const pixels = bitmap.width * bitmap.height;
+        if (
+          bitmap.width <= 0 ||
+          bitmap.height <= 0 ||
+          bitmap.width > maxImageDimension ||
+          bitmap.height > maxImageDimension ||
+          pixels > maxImagePixels
+        ) {
+          throw new Error(
+            `"${file.name}" is too large to process safely (maximum ${maxImageDimension}px per side and ${(maxImagePixels / 1_000_000).toFixed(0)} megapixels).`,
+          );
+        }
       }
-      const bitmap = await createImageBitmap(file);
-      try {
+
+      let embedded;
+      if (isPng) {
+        embedded = await pdfDoc.embedPng(new Uint8Array(await file.arrayBuffer()));
+      } else if (isJpeg) {
+        embedded = await pdfDoc.embedJpg(new Uint8Array(await file.arrayBuffer()));
+      } else {
+        if (!bitmap) {
+          throw new Error('This browser cannot decode WebP images. Convert the image to PNG or JPEG and try again.');
+        }
         const canvas = document.createElement('canvas');
         canvas.width = bitmap.width;
         canvas.height = bitmap.height;
@@ -686,29 +719,35 @@ export async function imagesToPdf(
         if (!context) throw new Error('Unable to prepare WebP image for PDF export.');
         context.drawImage(bitmap, 0, 0);
         const pngBlob = await new Promise<Blob>((resolve, reject) => {
-          canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('WebP conversion failed.')), 'image/png');
+          canvas.toBlob(
+            (blob) => blob ? resolve(blob) : reject(new Error('WebP conversion failed.')),
+            'image/png',
+          );
         });
         embedded = await pdfDoc.embedPng(new Uint8Array(await pngBlob.arrayBuffer()));
-      } finally {
-        bitmap.close();
       }
-    } else {
-      embedded = await pdfDoc.embedJpg(new Uint8Array(await file.arrayBuffer()));
+
+      const maxW = a4Width - margin * 2;
+      const maxH = a4Height - margin * 2;
+      const scale = Math.min(maxW / embedded.width, maxH / embedded.height, 1);
+      const drawW = embedded.width * scale;
+      const drawH = embedded.height * scale;
+
+      const page = pdfDoc.addPage([a4Width, a4Height]);
+      page.drawImage(embedded, {
+        x: (a4Width - drawW) / 2,
+        y: (a4Height - drawH) / 2,
+        width: drawW,
+        height: drawH,
+      });
+    } catch (error) {
+      if (error instanceof Error && error.message.includes(file.name)) throw error;
+      throw new Error(
+        `Unable to process "${file.name}": ${error instanceof Error ? error.message : 'unsupported or corrupted image'}`,
+      );
+    } finally {
+      bitmap?.close();
     }
-
-    const maxW = a4Width - margin * 2;
-    const maxH = a4Height - margin * 2;
-    const scale = Math.min(maxW / embedded.width, maxH / embedded.height, 1);
-    const drawW = embedded.width * scale;
-    const drawH = embedded.height * scale;
-
-    const page = pdfDoc.addPage([a4Width, a4Height]);
-    page.drawImage(embedded, {
-      x: (a4Width - drawW) / 2,
-      y: (a4Height - drawH) / 2,
-      width: drawW,
-      height: drawH,
-    });
   }
 
   const pdfBytes = await pdfDoc.save({ useObjectStreams: true });
