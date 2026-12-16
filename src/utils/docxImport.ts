@@ -89,19 +89,37 @@ async function readDocumentXml(file: File): Promise<string> {
 
 function textFromParagraph(paragraph: Element): string {
   const parts: string[] = [];
-  const visit = (node: Node): void => {
+  const collectRunText = (node: Node, output: string[]): void => {
     if (node.nodeType !== Node.ELEMENT_NODE) return;
     const element = node as Element;
     if (element.namespaceURI !== WORD_NS) return;
-    if (element.localName === 't') parts.push(element.textContent ?? '');
-    else if (element.localName === 'tab') parts.push('\t');
-    else if (element.localName === 'br' || element.localName === 'cr') parts.push('\n');
-    else if (element.localName !== 'pPr' && element.localName !== 'rPr') {
-      for (const child of Array.from(element.childNodes)) visit(child);
+    if (element.localName === 't') output.push(element.textContent ?? '');
+    else if (element.localName === 'tab') output.push('\\t');
+    else if (element.localName === 'br' || element.localName === 'cr') output.push('\\n');
+    else if (element.localName !== 'rPr') {
+      for (const child of Array.from(element.childNodes)) collectRunText(child, output);
     }
   };
+  const visit = (node: Node): void => {
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+    const element = node as Element;
+    if (element.namespaceURI !== WORD_NS || element.localName === 'pPr') return;
+    if (element.localName === 'r') {
+      const text: string[] = [];
+      collectRunText(element, text);
+      const value = text.join('');
+      const properties = element.getElementsByTagNameNS(WORD_NS, 'rPr')[0];
+      const bold = Boolean(properties?.getElementsByTagNameNS(WORD_NS, 'b').length)
+        && properties.getElementsByTagNameNS(WORD_NS, 'b')[0].getAttributeNS(WORD_NS, 'val') !== '0';
+      const italic = Boolean(properties?.getElementsByTagNameNS(WORD_NS, 'i').length)
+        && properties.getElementsByTagNameNS(WORD_NS, 'i')[0].getAttributeNS(WORD_NS, 'val') !== '0';
+      parts.push(bold ? '**' + value + '**' : italic ? '*' + value + '*' : value);
+      return;
+    }
+    for (const child of Array.from(element.childNodes)) visit(child);
+  };
   for (const child of Array.from(paragraph.childNodes)) visit(child);
-  return parts.join('').replace(/\u00a0/g, ' ');
+  return parts.join('').replace(/\\u00a0/g, ' ');
 }
 
 export interface ImportedWordDraft { title: string; body: string; }
