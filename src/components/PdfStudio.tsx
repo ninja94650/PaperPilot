@@ -1082,11 +1082,13 @@ export function PdfStudio({
               </button>
               <button
                 type="button"
-                onClick={() => setPasswordModalOpen(true)}
-                className={ribbonToolBtnClass(protection.passwordEnabled)}
+                disabled
+                aria-disabled="true"
+                title="Password encryption is not implemented by the current browser PDF export engine."
+                className={`${ribbonToolBtnClass(false)} opacity-50 cursor-not-allowed`}
               >
                 <Lock className="w-3.5 h-3.5" />
-                <span>Password Lock</span>
+                <span>Password protection unavailable</span>
               </button>
             </div>
           )}
