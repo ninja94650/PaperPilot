@@ -388,7 +388,7 @@ export default function App() {
       title: slide.title.trim() || 'Slide ' + (index + 1),
       rot: 0, watermark: false, drawings: [],
       blocks: [
-        { id: 'presentation-heading-' + timestamp + '-' + index, kind: 'heading', text: slide.title.trim() || 'Slide ' + (index + 1) },
+        { id: 'presentation-heading-' + timestamp + '-' + index, kind: 'heading' as const, text: slide.title.trim() || 'Slide ' + (index + 1) },
         ...slide.body.split('\n').filter((line) => line.trim()).map((line, lineIndex) => ({
           id: 'presentation-line-' + timestamp + '-' + index + '-' + lineIndex,
           kind: 'paragraph' as const, text: line.trim(),
