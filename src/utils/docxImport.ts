@@ -28,7 +28,7 @@ function textFromParagraph(paragraph: Element): string {
         && properties.getElementsByTagNameNS(WORD_NS, 'b')[0].getAttributeNS(WORD_NS, 'val') !== '0';
       const italic = Boolean(properties?.getElementsByTagNameNS(WORD_NS, 'i').length)
         && properties.getElementsByTagNameNS(WORD_NS, 'i')[0].getAttributeNS(WORD_NS, 'val') !== '0';
-      parts.push(bold && italic ? '**_' + value + '_**' : bold ? '**' + value + '**' : italic ? '*' + value + '*' : value);
+      parts.push(bold && italic ? '***' + value + '***' : bold ? '**' + value + '**' : italic ? '*' + value + '*' : value);
       return;
     }
     for (const child of Array.from(element.childNodes)) visit(child);
