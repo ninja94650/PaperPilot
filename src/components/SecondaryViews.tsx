@@ -38,7 +38,7 @@ interface PictureAsset { id: string; file: File; previewUrl: string; }
 interface StudioSlide { id: string; title: string; body: string; }
 
 function renderWordInline(value: string): React.ReactNode[] {
-  const tokens = value.split(/(\\*\\*[^*]+\\*\\*|__[^_]+__|\\*[^*]+\\*|_[^_]+_|`[^`]+`)/g);
+  const tokens = value.split(/(\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_|`[^`]+`)/g);
   return tokens.map((token, index) => {
     if ((token.startsWith('**') && token.endsWith('**')) || (token.startsWith('__') && token.endsWith('__'))) return <strong key={index}>{token.slice(2, -2)}</strong>;
     if ((token.startsWith('*') && token.endsWith('*')) || (token.startsWith('_') && token.endsWith('_'))) return <em key={index}>{token.slice(1, -1)}</em>;
