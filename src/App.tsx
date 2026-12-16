@@ -396,7 +396,7 @@ export default function App() {
       ],
     }));
     setDocumentName('PaperPilot_Presentation.pdf');
-    setDocumentSize(Math.max(1, nextPages.length * 12) + ' KB');
+    setDocumentSize('Draft');
     setPages(nextPages);
     handleRecordRevision('Transferred ' + nextPages.length + ' presentation slide(s) to PDF Studio', nextPages.length, 'presentation-to-pdf');
     setActiveRoute('pdf-studio');
