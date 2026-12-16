@@ -42,6 +42,7 @@ export interface PageBlock {
   kind: BlockKind;
   text: string;
   meta?: string;
+  imageData?: string;
   checked?: boolean;
   metrics?: MetricCardItem[];
 }
