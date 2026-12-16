@@ -667,10 +667,34 @@ export async function imagesToPdf(
   const margin = 36;
 
   for (const file of files) {
-    const bytes = new Uint8Array(await file.arrayBuffer());
     const lower = file.name.toLowerCase();
     const isPng = file.type === 'image/png' || lower.endsWith('.png');
-    const embedded = isPng ? await pdfDoc.embedPng(bytes) : await pdfDoc.embedJpg(bytes);
+    const isWebp = file.type === 'image/webp' || lower.endsWith('.webp');
+    let embedded;
+    if (isPng) {
+      embedded = await pdfDoc.embedPng(new Uint8Array(await file.arrayBuffer()));
+    } else if (isWebp) {
+      if (typeof createImageBitmap !== 'function') {
+        throw new Error('This browser cannot decode WebP images. Convert the image to PNG or JPEG and try again.');
+      }
+      const bitmap = await createImageBitmap(file);
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Unable to prepare WebP image for PDF export.');
+        context.drawImage(bitmap, 0, 0);
+        const pngBlob = await new Promise<Blob>((resolve, reject) => {
+          canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('WebP conversion failed.')), 'image/png');
+        });
+        embedded = await pdfDoc.embedPng(new Uint8Array(await pngBlob.arrayBuffer()));
+      } finally {
+        bitmap.close();
+      }
+    } else {
+      embedded = await pdfDoc.embedJpg(new Uint8Array(await file.arrayBuffer()));
+    }
 
     const maxW = a4Width - margin * 2;
     const maxH = a4Height - margin * 2;
