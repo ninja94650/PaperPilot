@@ -32,6 +32,7 @@ import type { DocumentRecord, NavRoute, RevisionEntry } from '../types/paperpilo
 import { exportPagesToPdf, imagesToPdf } from '../utils/pdfEngine';
 import { exportWordDraftAsDocx } from '../utils/docxExport';
 import { importDocxAsText } from '../utils/docxImport';
+import { importPptxAsText } from '../utils/pptxImport';
 import { exportPresentationAsPptx } from '../utils/pptxExport';
 
 interface PictureAsset { id: string; file: File; previewUrl: string; }
@@ -164,6 +165,7 @@ export function SecondaryViews({
   const [wordStatus, setWordStatus] = useState('');
   const wordTextAreaRef = useRef<HTMLTextAreaElement>(null);
   const docxFileInputRef = useRef<HTMLInputElement>(null);
+  const pptxFileInputRef = useRef<HTMLInputElement>(null);
   const [imageFiles, setImageFiles] = useState<PictureAsset[]>([]);
   const [imageStatus, setImageStatus] = useState<string>('');
   const [isConverting, setIsConverting] = useState(false);
@@ -297,6 +299,23 @@ export function SecondaryViews({
     onLogJob('presentation-to-pdf', 'Exported ' + presentationPages.length + '-slide PDF handout', presentationPages.length);
   };
   const sendSlidesToPdfStudio = () => onSendSlidesToPdfStudio(slides.map(({ title, body }) => ({ title, body })));
+
+  const handleImportPresentationPptx = async (file?: File) => {
+    if (!file) return;
+    setSlideStatus('Reading PPTX…');
+    try {
+      const imported = await importPptxAsText(file);
+      const nextSlides = imported.slides.map((slide, index) => ({ id: 'pptx-import-' + Date.now() + '-' + index, title: slide.title, body: slide.body }));
+      setSlides(nextSlides);
+      setActiveSlideId(nextSlides[0]?.id ?? '');
+      setSlideStatus('Imported ' + nextSlides.length + ' slide(s) from ' + file.name + '. Text only: images, shapes, themes, layouts, masters, animations, notes, and detailed formatting are not preserved.');
+      onLogJob('presentation-import-pptx', 'Imported ' + nextSlides.length + ' PPTX slides from ' + file.name, nextSlides.length);
+    } catch (error) {
+      setSlideStatus(error instanceof Error ? error.message : 'Unable to import this PPTX file.');
+    } finally {
+      if (pptxFileInputRef.current) pptxFileInputRef.current.value = '';
+    }
+  };
 
   const handleExportPresentationPptx = () => {
     try {
@@ -562,7 +581,7 @@ export function SecondaryViews({
     return (
       <div className="flex-1 px-4 sm:px-6 py-6 max-w-[1500px] w-full mx-auto flex flex-col gap-5">
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="ultron-title-glow font-headline text-xl font-semibold text-light-on-surface dark:text-dark-on-surface">Presentation Studio</h1><p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">Local slide builder · autosaved in this browser</p></div>
-          <div className="flex flex-wrap gap-2"><button type="button" onClick={addSlide} className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer"><Plus className="w-4 h-4" /> Add slide</button><button type="button" onClick={exportPresentationPdf} disabled={!slides.length} className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer disabled:opacity-50"><Download className="w-4 h-4" /> Export PDF handout</button><button type="button" onClick={handleExportPresentationPptx} disabled={!slides.length} className="px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer">Export .pptx</button><button type="button" onClick={sendSlidesToPdfStudio} disabled={!slides.length} className="px-4 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container text-xs font-medium cursor-pointer disabled:opacity-50">Open in PDF Studio</button></div>
+          <div className="flex flex-wrap gap-2"><input ref={pptxFileInputRef} type="file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" className="hidden" onChange={(event) => { void handleImportPresentationPptx(event.target.files?.[0]); }} /><button type="button" onClick={() => pptxFileInputRef.current?.click()} className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer"><Upload className="w-4 h-4" /> Import .pptx</button><button type="button" onClick={addSlide} className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer"><Plus className="w-4 h-4" /> Add slide</button><button type="button" onClick={exportPresentationPdf} disabled={!slides.length} className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer disabled:opacity-50"><Download className="w-4 h-4" /> Export PDF handout</button><button type="button" onClick={handleExportPresentationPptx} disabled={!slides.length} className="px-3 py-2 rounded border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium cursor-pointer">Export .pptx</button><button type="button" onClick={sendSlidesToPdfStudio} disabled={!slides.length} className="px-4 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container text-xs font-medium cursor-pointer disabled:opacity-50">Open in PDF Studio</button></div>
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-4 min-h-[620px]">
           <aside className="rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low p-3 flex flex-col gap-2"><div className="flex items-center justify-between px-1 pb-1"><span className="font-mono text-[10px] uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Slides · {slides.length}</span><button type="button" onClick={addSlide} aria-label="Add slide" className="p-1.5 rounded hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high"><Plus className="w-4 h-4" /></button></div>
@@ -571,7 +590,7 @@ export function SecondaryViews({
           <section className="rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low p-4 sm:p-6 flex flex-col gap-4">
             {activeSlide ? <><div className="flex items-center justify-between gap-2"><span className="font-mono text-[10px] uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">Slide editor</span><span role="status" className="font-mono text-[10px] text-light-success dark:text-dark-success">{slideStatus || 'Autosaved locally'}</span></div>
               <div className="aspect-video max-h-[520px] w-full mx-auto rounded-xl border border-light-outline-variant bg-white text-slate-900 shadow-inner p-6 sm:p-10 flex flex-col justify-center gap-5"><input value={activeSlide.title} onChange={(event) => updateActiveSlide({ title: event.target.value })} placeholder="Slide title" className="w-full bg-transparent text-2xl sm:text-4xl font-bold text-slate-900 border-b border-slate-200 pb-3 focus:outline-none focus:border-blue-500" /><textarea value={activeSlide.body} onChange={(event) => updateActiveSlide({ body: event.target.value })} rows={6} placeholder="Add slide content. Use a new line for each bullet." className="w-full resize-none bg-transparent text-sm sm:text-lg text-slate-700 leading-relaxed focus:outline-none" /></div>
-              <p className="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Current scope: slide drafting, reorder, local autosave, and PDF handouts. Native PPTX import/export and slide-master fidelity are not yet implemented.</p></> : <p className="text-sm text-light-on-surface-variant">Add a slide to begin.</p>}
+              <p className="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Current scope: text-first slide drafting, PPTX text import/export, reorder, local autosave, and PDF handouts. Import does not preserve images, shapes, themes, layouts, masters, animations, notes, or advanced formatting.</p></> : <p className="text-sm text-light-on-surface-variant">Add a slide to begin.</p>}
           </section>
         </div>
       </div>
