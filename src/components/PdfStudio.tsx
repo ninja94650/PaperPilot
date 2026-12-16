@@ -229,7 +229,7 @@ export function PdfStudio({
     const isPng = file.type === 'image/png' || file.name.toLowerCase().endsWith('.png');
     const isJpeg =
       file.type === 'image/jpeg' ||
-      /\\.jpe?g$/i.test(file.name);
+      /\.jpe?g$/i.test(file.name);
     if (!isPng && !isJpeg) {
       setStatusBadge('Image not supported');
       setStatusTone('warning');
