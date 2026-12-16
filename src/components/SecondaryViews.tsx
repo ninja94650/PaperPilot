@@ -251,9 +251,9 @@ export function SecondaryViews({
   }));
   const exportPresentationPdf = async () => {
     if (!presentationPages.length) return;
-    const result = await exportPagesToPdf('paperpilot-presentation-handout.pdf', presentationPages);
-    setSlideStatus('Exported ' + result.pageCount + ' slides as a PDF handout.');
-    onLogJob('presentation-to-pdf', 'Exported ' + result.pageCount + '-slide PDF handout', result.pageCount);
+    await exportPagesToPdf('paperpilot-presentation-handout.pdf', presentationPages);
+    setSlideStatus('Exported ' + presentationPages.length + ' slides as a PDF handout.');
+    onLogJob('presentation-to-pdf', 'Exported ' + presentationPages.length + '-slide PDF handout', presentationPages.length);
   };
   const sendSlidesToPdfStudio = () => onSendSlidesToPdfStudio(slides.map(({ title, body }) => ({ title, body })));
 
