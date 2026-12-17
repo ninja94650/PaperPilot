@@ -88,8 +88,9 @@ export async function exportPagesToPdf(
           width: pageWidth,
           height: pageHeight,
         });
-      } catch {
-        // Fallback silently to blank sheet if embedded preview fails
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : 'Unknown image embedding error';
+        throw new Error(`Could not preserve the rendered content of page ${pageIndex + 1} during export: ${reason}`);
       }
     } else {
       // Header bar for authored blank pages only
