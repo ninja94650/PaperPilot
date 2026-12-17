@@ -509,11 +509,12 @@ export function PdfStudio({
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 30000);
       onDocumentMetaChange(result.filename, Math.max(1, Math.round(files.reduce((sum, file) => sum + file.size, 0) / 1024)) + ' KB');
-      const previewNote = info.pages.length < result.pageCount ? ' Preview limited to first ' + info.pages.length + ' pages in the editor.' : '';
-      commitPages(info.pages, 'Merged · Ready to edit', 'Merged ' + files.length + ' PDFs into ' + result.pageCount + ' pages. Original PDF content retained in downloaded file.' + previewNote, 'primary');
+      const mergedPageCount = result.pageCount ?? info.pageCount;
+      const previewNote = info.pages.length < mergedPageCount ? ' Preview limited to first ' + info.pages.length + ' pages in the editor.' : '';
+      commitPages(info.pages, 'Merged · Ready to edit', 'Merged ' + files.length + ' PDFs into ' + mergedPageCount + ' pages. Original PDF content retained in downloaded file.' + previewNote, 'primary');
       setActivePageIdx(0);
-      onRecordRevision('Merged ' + files.length + ' PDF files', result.pageCount);
-      setRibbonNote('Merged ' + files.length + ' PDFs · ' + result.pageCount + ' pages · downloaded original-quality PDF');
+      onRecordRevision('Merged ' + files.length + ' PDF files', mergedPageCount);
+      setRibbonNote('Merged ' + files.length + ' PDFs · ' + mergedPageCount + ' pages · downloaded original-quality PDF');
     } catch (error) {
       setStatusBadge('Merge failed');
       setStatusTone('warning');
