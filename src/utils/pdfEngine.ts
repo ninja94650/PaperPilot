@@ -530,13 +530,15 @@ export async function readUploadedPdfInfo(file: File): Promise<{
     return await renderPdfWithPdfJs(file);
   } catch (renderError) {
     const kb = Math.max(1, Math.round(file.size / 1024));
-    let pageCount = 1;
+    let pageCount: number;
     try {
       const buffer = await file.arrayBuffer();
       const doc = await PDFDocument.load(buffer, { ignoreEncryption: true });
-      pageCount = Math.max(1, doc.getPageCount());
-    } catch {
-      pageCount = 1;
+      pageCount = doc.getPageCount();
+      if (pageCount < 1) throw new Error('The PDF does not contain any pages.');
+    } catch (validationError) {
+      const reason = validationError instanceof Error ? validationError.message : 'The file is not a readable PDF.';
+      throw new Error(`Unable to open "${file.name}". The PDF may be damaged, encrypted with an unsupported method, or not a PDF. ${reason}`);
     }
 
     const baseTitle = file.name.replace(/\.pdf$/i, '');
@@ -562,7 +564,8 @@ export async function readUploadedPdfInfo(file: File): Promise<{
     }));
 
     const reason = renderError instanceof Error ? renderError.message : 'PDF preview renderer failed.';
-    return { pageCount, kb, pages, previewWarning: `Page preview could not be rendered (${reason}). The editor is showing placeholders; source-preserving PDF operations remain available.` };
+    const pageLimit = pageCount > capped ? ` Only the first ${capped} of ${pageCount} pages are loaded into the editor.` : '';
+    return { pageCount, kb, pages, previewWarning: `Page preview could not be rendered (${reason}). The editor is showing placeholders; source-preserving PDF operations remain available.${pageLimit}` };
   }
 }
 
