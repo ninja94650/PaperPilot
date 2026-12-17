@@ -611,10 +611,11 @@ export async function readUploadedPdfInfo(file: File): Promise<{
   pageCount: number;
   kb: number;
   pages: PdfPageItem[];
+  previewWarning?: string;
 }> {
   try {
     return await renderPdfWithPdfJs(file);
-  } catch {
+  } catch (renderError) {
     const kb = Math.max(1, Math.round(file.size / 1024));
     let pageCount = 1;
     try {
@@ -647,7 +648,8 @@ export async function readUploadedPdfInfo(file: File): Promise<{
       ],
     }));
 
-    return { pageCount, kb, pages };
+    const reason = renderError instanceof Error ? renderError.message : 'PDF preview renderer failed.';
+    return { pageCount, kb, pages, previewWarning: `Page preview could not be rendered (${reason}). The editor is showing placeholders; source-preserving PDF operations remain available.` };
   }
 }
 
