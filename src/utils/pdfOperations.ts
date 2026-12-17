@@ -40,7 +40,7 @@ export async function mergePdfs(
   const pdfItems = normalized.filter(
     (item) => item.file.type === 'application/pdf' || item.file.name.toLowerCase().endsWith('.pdf'),
   );
-  if (pdfItems.length < 2) throw new Error('Select at least two PDF files to merge.');
+  if (pdfItems.length < 1) throw new Error('Select at least one PDF file to prepare a merged preview.');
 
   const merged = await PDFDocument.create();
   for (const item of pdfItems) {
