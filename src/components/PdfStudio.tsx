@@ -43,7 +43,6 @@ import type {
 } from '../types/paperpilot';
 import {
   exportPagesToPdf,
-  exportSinglePageToPdf,
   readUploadedPdfInfo,
   mergePdfs,
   splitPdfIntoPages,
