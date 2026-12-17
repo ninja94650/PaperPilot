@@ -6,6 +6,11 @@ export { mergePdfs, extractPagesFromPdf, splitPdfIntoPages, parsePageRange } fro
 export type { PdfResult } from './pdfOperations';
 
 
+function outputName(source: string, suffix: string) {
+  const stem = source.replace(/\.pdf$/i, '').replace(/[^a-z0-9-_]/gi, '-') || 'document';
+  return `${stem}-${suffix}.pdf`;
+}
+
 function wrapText(text: string, maxChars: number): string[] {
   const words = text.replace(/\s+/g, ' ').trim().split(' ');
   if (!words.length || (words.length === 1 && words[0] === '')) return [''];
