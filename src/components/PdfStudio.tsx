@@ -496,9 +496,10 @@ export function PdfStudio({
     try {
       // Merge original PDF objects rather than page screenshots to retain source quality.
       const result = await mergePdfs(files);
-      const mergedFile = new File([result.bytes], result.filename, { type: 'application/pdf' });
+      const mergedBytes = result.bytes.slice().buffer as ArrayBuffer;
+      const mergedFile = new File([mergedBytes], result.filename, { type: 'application/pdf' });
       const info = await readUploadedPdfInfo(mergedFile);
-      const blob = new Blob([result.bytes], { type: 'application/pdf' });
+      const blob = new Blob([mergedBytes], { type: 'application/pdf' });
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
@@ -508,7 +509,8 @@ export function PdfStudio({
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 30000);
       onDocumentMetaChange(result.filename, Math.max(1, Math.round(files.reduce((sum, file) => sum + file.size, 0) / 1024)) + ' KB');
-      commitPages(info.pages, 'Merged · Ready to edit', 'Merged ' + files.length + ' PDFs into ' + result.pageCount + ' pages. Original PDF content retained in downloaded file.', 'primary');
+      const previewNote = info.pages.length < result.pageCount ? ' Preview limited to first ' + info.pages.length + ' pages in the editor.' : '';
+      commitPages(info.pages, 'Merged · Ready to edit', 'Merged ' + files.length + ' PDFs into ' + result.pageCount + ' pages. Original PDF content retained in downloaded file.' + previewNote, 'primary');
       setActivePageIdx(0);
       onRecordRevision('Merged ' + files.length + ' PDF files', result.pageCount);
       setRibbonNote('Merged ' + files.length + ' PDFs · ' + result.pageCount + ' pages · downloaded original-quality PDF');
