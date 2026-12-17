@@ -454,15 +454,20 @@ export function PdfStudio({
       setSourcePdfFile(file);
       onDocumentMetaChange(file.name, `${info.kb} KB`);
       const previewNote = info.previewWarning ? ` Preview warning: ${info.previewWarning}` : '';
-      commitPages(
-        info.pages,
-        info.previewWarning ? 'Opened · Preview limited' : 'Opened · Online editing',
-        `Loaded ${file.name} (${info.pageCount} page${info.pageCount === 1 ? '' : 's'}) locally.${previewNote}`,
-        info.previewWarning ? 'warning' : 'primary',
-      );
+      // Opening a different file starts a new history boundary: Undo must never
+      // restore pages from the document that was previously open.
+      setUndoStack([]);
+      setRedoStack([]);
       setActivePageIdx(0);
-      if (info.previewWarning) setRibbonNote(info.previewWarning);
+      onPagesChange(info.pages, `Loaded ${file.name} (${info.pageCount} page${info.pageCount === 1 ? '' : 's'}) locally.${previewNote}`);
+      setStatusBadge(info.previewWarning ? 'Opened · Preview limited' : 'Opened · Online editing');
+      setStatusTone(info.previewWarning ? 'warning' : 'primary');
+      setRibbonNote(info.previewWarning || `Loaded ${file.name} · ${info.pageCount} pages`);
       onRecordRevision(`Opened ${file.name}`, info.pages.length);
+    } catch (error) {
+      setStatusBadge('Open failed');
+      setStatusTone('warning');
+      setRibbonNote(error instanceof Error ? error.message : 'Unable to open this PDF. Check that the file is valid and not damaged.');
     } finally {
       e.target.value = '';
     }
@@ -524,10 +529,10 @@ export function PdfStudio({
       setStatusTone('success');
       setRibbonNote(`Exported ${documentName} via pdf-lib`);
       onRecordRevision(`Exported ${documentName}`, pages.length);
-    } catch {
+    } catch (error) {
       setStatusBadge('Export failed');
       setStatusTone('warning');
-      setRibbonNote('Unable to build PDF — please try again');
+      setRibbonNote(error instanceof Error ? error.message : 'Unable to build the PDF. Please try again.');
     } finally {
       setIsExporting(false);
     }
@@ -643,6 +648,12 @@ export function PdfStudio({
     }`;
 
   const handleStartBlankPdf = () => {
+    // A blank draft has no source PDF; prevent Split/Extract from acting on
+    // the previously opened file and isolate its Undo/Redo history.
+    setSourcePdfFile(null);
+    setUndoStack([]);
+    setRedoStack([]);
+    setActivePageIdx(0);
     const blankPage: PdfPageItem = {
       id: `page-blank-${Date.now()}`,
       title: 'Untitled Document',
