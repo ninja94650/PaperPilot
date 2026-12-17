@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { Buffer } from 'node:buffer';
 
 function crc32(bytes: Buffer): number {
   let crc = 0xffffffff;
