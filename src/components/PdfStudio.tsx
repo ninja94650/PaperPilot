@@ -509,8 +509,14 @@ export function PdfStudio({
       const mergedPageCount = result.pageCount ?? info.pageCount;
       const pageLimitNote = info.pages.length < mergedPageCount ? ' Preview limited to first ' + info.pages.length + ' pages in the editor.' : '';
       const renderNote = info.previewWarning ? ' Preview warning: ' + info.previewWarning : '';
-      commitPages(info.pages, info.previewWarning ? 'Merged · Preview limited' : 'Merged · Ready to edit', 'Merged ' + files.length + ' PDFs into ' + mergedPageCount + ' pages. Original PDF content retained in downloaded file.' + pageLimitNote + renderNote, info.previewWarning ? 'warning' : 'primary');
+      // A merge creates a new source document. Do not let Undo cross back into
+      // the previously open PDF.
+      setUndoStack([]);
+      setRedoStack([]);
       setActivePageIdx(0);
+      onPagesChange(info.pages, 'Merged ' + files.length + ' PDFs into ' + mergedPageCount + ' pages. Original PDF content retained in downloaded file.' + pageLimitNote + renderNote);
+      setStatusBadge(info.previewWarning ? 'Merged · Preview limited' : 'Merged · Ready to edit');
+      setStatusTone(info.previewWarning ? 'warning' : 'primary');
       onRecordRevision('Merged ' + files.length + ' PDF files', mergedPageCount);
       setRibbonNote('Merged ' + files.length + ' PDFs · ' + mergedPageCount + ' pages · downloaded original-quality PDF');
     } catch (error) {
