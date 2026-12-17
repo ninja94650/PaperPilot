@@ -1,7 +1,6 @@
 import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
 import type { PdfPageItem, PdfProtectionOptions } from '../types/paperpilot';
 import { renderPdfWithPdfJs } from './pdfRenderer';
-import { mergePdfs, extractPagesFromPdf, splitPdfIntoPages } from './pdfOperations';
 import type { PdfResult } from './pdfOperations';
 export { mergePdfs, extractPagesFromPdf, splitPdfIntoPages, parsePageRange } from './pdfOperations';
 export type { PdfResult } from './pdfOperations';
