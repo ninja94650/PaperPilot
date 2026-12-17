@@ -46,6 +46,8 @@ import {
   exportSinglePageToPdf,
   readUploadedPdfInfo,
   mergePdfs,
+  splitPdfIntoPages,
+  extractPagesFromPdf,
 } from '../utils/pdfEngine';
 
 interface PdfStudioProps {
@@ -89,6 +91,7 @@ export function PdfStudio({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showDeleteDocConfirm, setShowDeleteDocConfirm] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [sourcePdfFile, setSourcePdfFile] = useState<File | null>(null);
 
   // Undo / Redo stacks
   const [undoStack, setUndoStack] = useState<PdfPageItem[][]>([]);
@@ -463,6 +466,7 @@ export function PdfStudio({
     if (!file) return;
     try {
       const info = await readUploadedPdfInfo(file);
+      setSourcePdfFile(file);
       onDocumentMetaChange(file.name, `${info.kb} KB`);
       commitPages(
         info.pages,
@@ -499,6 +503,7 @@ export function PdfStudio({
       const mergedBytes = result.bytes.slice().buffer as ArrayBuffer;
       const mergedFile = new File([mergedBytes], result.filename, { type: 'application/pdf' });
       const info = await readUploadedPdfInfo(mergedFile);
+      setSourcePdfFile(mergedFile);
       const blob = new Blob([mergedBytes], { type: 'application/pdf' });
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
@@ -541,18 +546,39 @@ export function PdfStudio({
   };
 
   const handleExtractPage = async (mode: 'split' | 'extract') => {
+    if (!sourcePdfFile) {
+      setStatusBadge('Open a PDF first');
+      setStatusTone('warning');
+      setRibbonNote('Open a source PDF before using Split or Extract. The original PDF is required to preserve page content.');
+      return;
+    }
     setIsExporting(true);
     try {
-      await exportSinglePageToPdf(documentName, currentPage, safeActiveIdx + 1);
-      setStatusBadge(
-        mode === 'split'
-          ? `Split ready · Page ${safeActiveIdx + 1}`
-          : `Extracted · Page ${safeActiveIdx + 1}`,
-      );
+      const results = mode === 'split'
+        ? await splitPdfIntoPages(sourcePdfFile)
+        : [await extractPagesFromPdf(sourcePdfFile, String(safeActiveIdx + 1))];
+      for (const result of results) {
+        const buffer = result.bytes.slice().buffer as ArrayBuffer;
+        const url = URL.createObjectURL(new Blob([buffer], { type: 'application/pdf' }));
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = result.filename;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+        // Space browser downloads so multiple split files are not dropped by the browser.
+        if (mode === 'split') await new Promise((resolve) => window.setTimeout(resolve, 180));
+      }
+      setStatusBadge(mode === 'split' ? 'Split files downloaded' : 'Page extracted');
       setStatusTone('success');
-      setRibbonNote(
-        `Page ${safeActiveIdx + 1} ${mode === 'split' ? 'isolated and downloaded' : 'extracted locally'} via pdf-lib`,
-      );
+      setRibbonNote(mode === 'split'
+        ? `Split ${sourcePdfFile.name} into ${results.length} original-content PDF files.`
+        : `Extracted original PDF page ${safeActiveIdx + 1} from ${sourcePdfFile.name}.`);
+    } catch (error) {
+      setStatusBadge(mode === 'split' ? 'Split failed' : 'Extract failed');
+      setStatusTone('warning');
+      setRibbonNote(error instanceof Error ? error.message : 'The requested PDF operation failed.');
     } finally {
       setIsExporting(false);
     }
@@ -1019,7 +1045,7 @@ export function PdfStudio({
               </button>
               <button
                 type="button"
-                onClick={() => mergePdfInputRef.current?.click()}
+                onClick={() => openPdfInputRef.current?.click()}
                 className={ribbonToolBtnClass(false)}
               >
                 <Upload className="w-3.5 h-3.5" />
