@@ -6,7 +6,6 @@ import {
   CheckSquare,
   Copy,
   Download,
-  Eraser,
   FilePlus2,
   FileText,
   GitMerge,
@@ -348,19 +347,6 @@ export function PdfStudio({
       `Signature text overlay placed on Page ${safeActiveIdx + 1}`,
     );
     setSignatureModalOpen(false);
-  };
-
-  const handleAddRedact = () => {
-    selectTool('redact');
-    addBlockToActivePage(
-      {
-        id: `blk-${Date.now()}`,
-        kind: 'redact',
-        text: 'REDACTED CONFIDENTIAL DATA',
-      },
-      'Edited · Redaction applied',
-      `Redaction bar placed on Page ${safeActiveIdx + 1}`,
-    );
   };
 
   const handleRotatePage = () => {
@@ -1090,12 +1076,12 @@ export function PdfStudio({
             <div className="flex flex-wrap items-center gap-1">
               <button
                 type="button"
-                onClick={handleAddRedact}
-                aria-pressed={activeTool === 'redact'}
-                className={ribbonToolBtnClass(activeTool === 'redact')}
+                disabled
+                aria-disabled="true"
+                title="Secure redaction is unavailable. A visual cover is not sufficient to remove sensitive PDF content."
+                className={`${ribbonToolBtnClass(false)} opacity-50 cursor-not-allowed`}
               >
-                <Eraser className="w-3.5 h-3.5" />
-                <span>Redact</span>
+                <span>Secure redaction unavailable</span>
               </button>
               <button
                 type="button"
