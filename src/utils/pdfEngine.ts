@@ -626,7 +626,7 @@ export async function readUploadedPdfInfo(file: File): Promise<{
     }
 
     const baseTitle = file.name.replace(/\.pdf$/i, '');
-    const capped = Math.min(pageCount, 24);
+    const capped = Math.min(pageCount, 200);
     const pages: PdfPageItem[] = Array.from({ length: capped }, (_, idx) => ({
       id: `upload-${Date.now()}-${idx + 1}`,
       title: pageCount === 1 ? baseTitle : `${baseTitle} — Page ${idx + 1}`,
