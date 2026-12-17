@@ -7,13 +7,19 @@ on:
   pull_request:
     branches:
       - main
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: office-import-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   office-import-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -21,9 +27,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Test Office ZIP reader
         run: npm run test:office
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run DOCX/PPTX browser import tests
+        run: npm run test:browser
       - name: Type-check and build
         run: npm run build
