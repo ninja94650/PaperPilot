@@ -2,6 +2,7 @@ import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
 import type { PdfPageItem, PdfProtectionOptions } from '../types/paperpilot';
 import { renderPdfWithPdfJs } from './pdfRenderer';
 import { mergePdfs, extractPagesFromPdf, splitPdfIntoPages } from './pdfOperations';
+import type { PdfResult } from './pdfOperations';
 export { mergePdfs, extractPagesFromPdf, splitPdfIntoPages, parsePageRange } from './pdfOperations';
 export type { PdfResult } from './pdfOperations';
 
@@ -512,26 +513,6 @@ export async function duplicatePageInPdf(file: File, pageIndex: number): Promise
     filename: outputName(file.name, 'page-duplicated'),
     pageCount: output.getPageCount(),
   };
-}
-
-export async function splitPdfIntoPages(file: File): Promise<PdfResult[]> {
-  const source = await PDFDocument.load(await file.arrayBuffer());
-  const count = source.getPageCount();
-  if (count < 2) {
-    throw new Error('This PDF has only one page, so it cannot be split into multiple files.');
-  }
-  const results: PdfResult[] = [];
-  for (let index = 0; index < count; index += 1) {
-    const output = await PDFDocument.create();
-    const [page] = await output.copyPages(source, [index]);
-    output.addPage(page);
-    results.push({
-      bytes: await output.save({ useObjectStreams: true }),
-      filename: outputName(file.name, `page-${index + 1}`),
-      pageCount: 1,
-    });
-  }
-  return results;
 }
 
 export async function readUploadedPdfInfo(file: File): Promise<{
