@@ -90,6 +90,7 @@ export function PdfStudio({
   const [showDeleteDocConfirm, setShowDeleteDocConfirm] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [sourcePdfFile, setSourcePdfFile] = useState<File | null>(null);
+  const [mergeQueue, setMergeQueue] = useState<File[]>([]);
 
   // Undo / Redo stacks
   const [undoStack, setUndoStack] = useState<PdfPageItem[][]>([]);
@@ -473,56 +474,65 @@ export function PdfStudio({
     }
   };
 
-  const handleMergePdfFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleMergePdfFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
     e.target.value = '';
-    if (files.length < 2) {
-      setStatusBadge('Select 2+ PDFs');
-      setStatusTone('warning');
-      setRibbonNote('Choose at least two PDF files in the file picker to merge them.');
-      return;
-    }
-    if (files.some((file) => file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'))) {
+    if (!files.length) return;
+    const invalid = files.find((file) => file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'));
+    if (invalid) {
       setStatusBadge('Invalid file selected');
       setStatusTone('warning');
-      setRibbonNote('Only PDF files can be merged.');
+      setRibbonNote(`"${invalid.name}" is not a PDF. Select PDF files only.`);
       return;
     }
+    setMergeQueue((previous) => {
+      const known = new Set(previous.map((file) => `${file.name}:${file.size}:${file.lastModified}`));
+      const additions = files.filter((file) => !known.has(`${file.name}:${file.size}:${file.lastModified}`));
+      return [...previous, ...additions];
+    });
+    setStatusBadge('Merge queue ready');
+    setStatusTone('primary');
+    setRibbonNote(`${files.length} PDF file(s) added. Arrange the source order, then build a merged preview.`);
+  };
+
+  const moveMergeQueueItem = (index: number, direction: -1 | 1) => {
+    setMergeQueue((previous) => {
+      const target = index + direction;
+      if (target < 0 || target >= previous.length) return previous;
+      const next = [...previous];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  };
+
+  const handleBuildMergedPreview = async () => {
+    if (!mergeQueue.length) return;
     setIsExporting(true);
     try {
-      // Merge original PDF objects rather than page screenshots to retain source quality.
-      const result = await mergePdfs(files);
+      // One or more selected PDFs become a single working document. The
+      // resulting source file remains in memory so page operations work on it.
+      const result = await mergePdfs(mergeQueue);
       const mergedBytes = result.bytes.slice().buffer as ArrayBuffer;
       const mergedFile = new File([mergedBytes], result.filename, { type: 'application/pdf' });
       const info = await readUploadedPdfInfo(mergedFile);
       setSourcePdfFile(mergedFile);
-      const blob = new Blob([mergedBytes], { type: 'application/pdf' });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = result.filename;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 30000);
-      onDocumentMetaChange(result.filename, Math.max(1, Math.round(files.reduce((sum, file) => sum + file.size, 0) / 1024)) + ' KB');
-      const mergedPageCount = result.pageCount ?? info.pageCount;
-      const pageLimitNote = info.pages.length < mergedPageCount ? ' Preview limited to first ' + info.pages.length + ' pages in the editor.' : '';
-      const renderNote = info.previewWarning ? ' Preview warning: ' + info.previewWarning : '';
-      // A merge creates a new source document. Do not let Undo cross back into
-      // the previously open PDF.
+      onDocumentMetaChange(result.filename, Math.max(1, Math.round(mergeQueue.reduce((sum, file) => sum + file.size, 0) / 1024)) + ' KB');
       setUndoStack([]);
       setRedoStack([]);
       setActivePageIdx(0);
-      onPagesChange(info.pages, 'Merged ' + files.length + ' PDFs into ' + mergedPageCount + ' pages. Original PDF content retained in downloaded file.' + pageLimitNote + renderNote);
-      setStatusBadge(info.previewWarning ? 'Merged · Preview limited' : 'Merged · Ready to edit');
-      setStatusTone(info.previewWarning ? 'warning' : 'primary');
-      onRecordRevision('Merged ' + files.length + ' PDF files', mergedPageCount);
-      setRibbonNote('Merged ' + files.length + ' PDFs · ' + mergedPageCount + ' pages · downloaded original-quality PDF');
+      onPagesChange(
+        info.pages,
+        `Merged preview built from ${mergeQueue.length} PDF file(s), ${result.pageCount ?? info.pageCount} pages. Reorder individual pages in Organize before exporting.${info.previewWarning ? ' ' + info.previewWarning : ''}`,
+      );
+      setStatusBadge('Merged preview ready');
+      setStatusTone(info.previewWarning ? 'warning' : 'success');
+      setRibbonNote(`Preview ready · ${mergeQueue.length} source file(s) · ${result.pageCount ?? info.pageCount} pages · use Organize to reallocate pages, then Export PDF.`);
+      onRecordRevision(`Prepared merged preview from ${mergeQueue.length} PDFs`, result.pageCount ?? info.pageCount);
+      setMergeQueue([]);
     } catch (error) {
-      setStatusBadge('Merge failed');
+      setStatusBadge('Merge preview failed');
       setStatusTone('warning');
-      setRibbonNote(error instanceof Error ? error.message : 'Unable to merge the selected PDFs.');
+      setRibbonNote(error instanceof Error ? error.message : 'Unable to build the merged PDF preview.');
     } finally {
       setIsExporting(false);
     }
@@ -1145,6 +1155,40 @@ export function PdfStudio({
           </span>
         </div>
       </section>
+
+      {mergeQueue.length > 0 && (
+        <section aria-label="PDF merge queue" className="rounded-2xl border border-light-primary/40 dark:border-dark-primary/40 bg-light-surface-container-lowest dark:bg-dark-surface-container-low p-4 flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-headline text-sm font-semibold text-light-on-surface dark:text-dark-on-surface">Build merged PDF preview</h2>
+              <p className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">Select one or more PDFs. Arrange source order here, then reorder individual pages in the preview.</p>
+            </div>
+            <button type="button" onClick={() => mergePdfInputRef.current?.click()} className={ribbonToolBtnClass(false)}>
+              <Plus className="w-3.5 h-3.5" /> Add PDFs
+            </button>
+          </div>
+          <ol className="flex flex-col gap-2">
+            {mergeQueue.map((file, index) => (
+              <li key={`${file.name}-${file.size}-${file.lastModified}`} className="flex items-center gap-2 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant p-2">
+                <span className="w-7 h-7 shrink-0 rounded-md bg-light-surface-container dark:bg-dark-surface-container flex items-center justify-center font-mono text-xs">{index + 1}</span>
+                <FileText className="w-4 h-4 shrink-0 text-light-primary dark:text-dark-primary" />
+                <span className="min-w-0 flex-1 truncate text-xs text-light-on-surface dark:text-dark-on-surface" title={file.name}>{file.name}</span>
+                <span className="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">{Math.max(1, Math.round(file.size / 1024))} KB</span>
+                <button type="button" disabled={index === 0} onClick={() => moveMergeQueueItem(index, -1)} aria-label={`Move ${file.name} up`} className="p-1.5 rounded hover:bg-light-surface-container dark:hover:bg-dark-surface-container disabled:opacity-30"><ArrowUp className="w-3.5 h-3.5" /></button>
+                <button type="button" disabled={index === mergeQueue.length - 1} onClick={() => moveMergeQueueItem(index, 1)} aria-label={`Move ${file.name} down`} className="p-1.5 rounded hover:bg-light-surface-container dark:hover:bg-dark-surface-container disabled:opacity-30"><ArrowDown className="w-3.5 h-3.5" /></button>
+                <button type="button" onClick={() => setMergeQueue((previous) => previous.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Remove ${file.name}`} className="p-1.5 rounded text-light-error dark:text-dark-error hover:bg-light-surface-container dark:hover:bg-dark-surface-container"><X className="w-3.5 h-3.5" /></button>
+              </li>
+            ))}
+          </ol>
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" onClick={() => setMergeQueue([])} className={ribbonToolBtnClass(false)}>Clear selection</button>
+            <button type="button" onClick={handleBuildMergedPreview} disabled={isExporting || mergeQueue.length === 0} className="inline-flex items-center gap-2 rounded-lg bg-light-primary dark:bg-dark-primary px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+              <GitMerge className="w-4 h-4" /> {isExporting ? 'Building preview…' : 'Build merged preview'}
+            </button>
+          </div>
+          <p className="text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">After preview loads, use Organize → Move Up / Move Down on each page thumbnail. Export PDF applies the new page order.</p>
+        </section>
+      )}
 
       {/* Live Scrollable 3-Pane PDF Editor */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 xl:gap-4 items-start">
