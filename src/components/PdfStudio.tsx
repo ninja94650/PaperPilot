@@ -448,8 +448,24 @@ export function PdfStudio({
   };
 
   const handleOpenPdfFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const selectedFiles = Array.from(e.target.files ?? []);
+    if (!selectedFiles.length) return;
+    if (selectedFiles.length > 1) {
+      const invalid = selectedFiles.find((file) => file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'));
+      e.target.value = '';
+      if (invalid) {
+        setStatusBadge('Invalid file selected');
+        setStatusTone('warning');
+        setRibbonNote(`"${invalid.name}" is not a PDF. Select PDF files only.`);
+        return;
+      }
+      setMergeQueue((previous) => [...previous, ...selectedFiles]);
+      setStatusBadge('Multiple PDFs selected');
+      setStatusTone('primary');
+      setRibbonNote(`${selectedFiles.length} PDFs selected. Arrange their order and build the merged preview below.`);
+      return;
+    }
+    const file = selectedFiles[0];
     try {
       const info = await readUploadedPdfInfo(file);
       setSourcePdfFile(file);
@@ -778,6 +794,7 @@ export function PdfStudio({
               ref={openPdfInputRef}
               type="file"
               accept=".pdf,application/pdf"
+              multiple
               className="sr-only"
               onChange={handleOpenPdfFile}
             />
