@@ -1,0 +1,79 @@
+import { PDFDocument, degrees } from 'pdf-lib';
+
+export type PdfResult = { bytes: Uint8Array; filename: string; pageCount?: number };
+
+function outputName(source: string, suffix: string) {
+  const stem = source.replace(/\.pdf$/i, '').replace(/[^a-z0-9-_]/gi, '-') || 'document';
+  return `${stem}-${suffix}.pdf`;
+}
+
+export function parsePageRange(range: string, total: number): number[] {
+  if (!range || range.trim().toLowerCase() === 'all') {
+    return Array.from({ length: total }, (_, i) => i);
+  }
+  const pages = new Set<number>();
+  for (const part of range.split(',')) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const match = trimmed.match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+    if (!match) {
+      throw new Error(`Invalid page range: '${trimmed}'. Use format: 1, 3-5, 8`);
+    }
+    const start = Number(match[1]);
+    const end = Number(match[2] || match[1]);
+    if (start < 1 || end < start || end > total) {
+      throw new Error(`Page range must be between 1 and ${total}.`);
+    }
+    for (let p = start; p <= end; p += 1) pages.add(p - 1);
+  }
+  const result = Array.from(pages).sort((a, b) => a - b);
+  if (!result.length) throw new Error('Enter at least one valid page number.');
+  return result;
+}
+
+export async function mergePdfs(
+  files: { file: File; pageRange?: string; rotation?: number }[] | File[],
+): Promise<PdfResult> {
+  const normalized: { file: File; pageRange?: string; rotation?: number }[] = files.map((item) =>
+    item instanceof File ? { file: item } : item,
+  );
+  const pdfItems = normalized.filter(
+    (item) => item.file.type === 'application/pdf' || item.file.name.toLowerCase().endsWith('.pdf'),
+  );
+  if (pdfItems.length < 2) throw new Error('Select at least two PDF files to merge.');
+
+  const merged = await PDFDocument.create();
+  for (const item of pdfItems) {
+    const source = await PDFDocument.load(await item.file.arrayBuffer());
+    const totalPages = source.getPageCount();
+    const indices = item.pageRange
+      ? parsePageRange(item.pageRange, totalPages)
+      : source.getPageIndices();
+    const copied = await merged.copyPages(source, indices);
+    copied.forEach((page) => {
+      if (item.rotation) {
+        page.setRotation(degrees((page.getRotation().angle + item.rotation) % 360));
+      }
+      merged.addPage(page);
+    });
+  }
+  return {
+    bytes: await merged.save({ useObjectStreams: true }),
+    filename: 'paperpilot-merged.pdf',
+    pageCount: merged.getPageCount(),
+  };
+}
+
+export async function extractPagesFromPdf(file: File, range: string): Promise<PdfResult> {
+  const source = await PDFDocument.load(await file.arrayBuffer());
+  const selected = parsePageRange(range, source.getPageCount());
+  const output = await PDFDocument.create();
+  const copied = await output.copyPages(source, selected);
+  copied.forEach((page) => output.addPage(page));
+  return {
+    bytes: await output.save({ useObjectStreams: true }),
+    filename: outputName(file.name, 'pages'),
+    pageCount: output.getPageCount(),
+  };
+}
+
