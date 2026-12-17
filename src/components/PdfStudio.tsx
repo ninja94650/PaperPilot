@@ -45,6 +45,7 @@ import {
   exportPagesToPdf,
   exportSinglePageToPdf,
   readUploadedPdfInfo,
+  mergePdfs,
 } from '../utils/pdfEngine';
 
 interface PdfStudioProps {
@@ -477,56 +478,48 @@ export function PdfStudio({
   };
 
   const handleMergePdfFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (files.length < 2) {
+      setStatusBadge('Select 2+ PDFs');
+      setStatusTone('warning');
+      setRibbonNote('Choose at least two PDF files in the file picker to merge them.');
       return;
     }
+    if (files.some((file) => file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'))) {
+      setStatusBadge('Invalid file selected');
+      setStatusTone('warning');
+      setRibbonNote('Only PDF files can be merged.');
+      return;
+    }
+    setIsExporting(true);
     try {
-      const info = await readUploadedPdfInfo(file);
-      const next = [...clonePages(pages), ...info.pages];
-      commitPages(
-        next,
-        `Merged · ${next.length} pages (pdf-lib)`,
-        `Merged ${file.name} locally in browser`,
-        'primary',
-      );
-      setActivePageIdx(next.length - 1);
+      // Merge original PDF objects rather than page screenshots to retain source quality.
+      const result = await mergePdfs(files);
+      const mergedFile = new File([result.bytes], result.filename, { type: 'application/pdf' });
+      const info = await readUploadedPdfInfo(mergedFile);
+      const blob = new Blob([result.bytes], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = result.filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+      onDocumentMetaChange(result.filename, Math.max(1, Math.round(files.reduce((sum, file) => sum + file.size, 0) / 1024)) + ' KB');
+      commitPages(info.pages, 'Merged · Ready to edit', 'Merged ' + files.length + ' PDFs into ' + result.pageCount + ' pages. Original PDF content retained in downloaded file.', 'primary');
+      setActivePageIdx(0);
+      onRecordRevision('Merged ' + files.length + ' PDF files', result.pageCount);
+      setRibbonNote('Merged ' + files.length + ' PDFs · ' + result.pageCount + ' pages · downloaded original-quality PDF');
+    } catch (error) {
+      setStatusBadge('Merge failed');
+      setStatusTone('warning');
+      setRibbonNote(error instanceof Error ? error.message : 'Unable to merge the selected PDFs.');
     } finally {
-      e.target.value = '';
+      setIsExporting(false);
     }
   };
-
-  const handleQuickAppendAppendix = () => {
-    const nextNum = pages.length + 1;
-    const next = clonePages(pages);
-    next.push({
-      id: `merge-${Date.now()}`,
-      title: `Merged Appendix (${nextNum})`,
-      rot: 0,
-      watermark: false,
-      drawings: [],
-      blocks: [
-        {
-          id: `m-h-${Date.now()}`,
-          kind: 'heading',
-          text: `Merged Appendix · Page ${nextNum}`,
-        },
-        {
-          id: `m-p-${Date.now()}`,
-          kind: 'paragraph',
-          text: 'Appended locally in browser via pdf-lib without server upload.',
-        },
-      ],
-    });
-    commitPages(
-      next,
-      `Merged · ${next.length} pages (pdf-lib)`,
-      'Merged appendix page locally in browser',
-      'primary',
-    );
-    setTimeout(() => scrollToPage(next.length - 1), 60);
-  };
-
   const handleExportPdf = async () => {
     setIsExporting(true);
     try {
@@ -760,6 +753,7 @@ export function PdfStudio({
             ref={mergePdfInputRef}
             type="file"
             accept=".pdf,application/pdf"
+            multiple
             className="sr-only"
             onChange={handleMergePdfFile}
           />
@@ -1014,7 +1008,7 @@ export function PdfStudio({
               </button>
               <button
                 type="button"
-                onClick={handleQuickAppendAppendix}
+                onClick={() => mergePdfInputRef.current?.click()}
                 className={ribbonToolBtnClass(false)}
               >
                 <GitMerge className="w-3.5 h-3.5" />
