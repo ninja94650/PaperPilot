@@ -27,6 +27,14 @@ test('merges multiple source PDFs and retains every page', async () => {
   assert.equal(result.filename, 'paperpilot-merged.pdf');
 });
 
+test('prepares a one-file merged preview without requiring a second PDF', async () => {
+  const source = await fixture('single-source.pdf', 2);
+  const result = await mergePdfs([source]);
+  assert.equal(result.pageCount, 2);
+  assert.equal(await countPages(result.bytes), 2);
+  assert.equal(result.filename, 'paperpilot-merged.pdf');
+});
+
 test('split creates one source-preserving PDF for every page', async () => {
   const source = await fixture('split-me.pdf', 3);
   const results = await splitPdfIntoPages(source);
