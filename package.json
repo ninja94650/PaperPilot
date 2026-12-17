@@ -11,6 +11,7 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test:office": "tsx --test tests/officeZipReader.test.mjs",
+    "test:pdf": "tsx --test tests/pdfOperations.test.mjs",
     "test:browser": "playwright test"
   },
   "dependencies": {
