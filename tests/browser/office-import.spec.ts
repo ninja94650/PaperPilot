@@ -104,6 +104,6 @@ test('imports a real OOXML PPTX package into Presentation Studio', async ({ page
   });
 
   await expect(page.getByText('Imported 1 slide(s) from browser-fixture.pptx. Text only:', { exact: false })).toBeVisible();
-  await expect(page.locator('input[type="text"]')).toHaveValue('Browser Fixture Deck');
+  await expect(page.getByPlaceholder('Slide title')).toHaveValue('Browser Fixture Deck');
   await expect(page.locator('textarea')).toHaveValue('PPTX import works');
 });
