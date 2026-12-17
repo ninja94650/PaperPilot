@@ -467,13 +467,15 @@ export function PdfStudio({
       const info = await readUploadedPdfInfo(file);
       setSourcePdfFile(file);
       onDocumentMetaChange(file.name, `${info.kb} KB`);
+      const previewNote = info.previewWarning ? ` Preview warning: ${info.previewWarning}` : '';
       commitPages(
         info.pages,
-        'Opened · Online editing',
-        `Loaded ${file.name} (${info.pageCount} page${info.pageCount === 1 ? '' : 's'}) locally`,
-        'primary',
+        info.previewWarning ? 'Opened · Preview limited' : 'Opened · Online editing',
+        `Loaded ${file.name} (${info.pageCount} page${info.pageCount === 1 ? '' : 's'}) locally.${previewNote}`,
+        info.previewWarning ? 'warning' : 'primary',
       );
       setActivePageIdx(0);
+      if (info.previewWarning) setRibbonNote(info.previewWarning);
       onRecordRevision(`Opened ${file.name}`, info.pages.length);
     } finally {
       e.target.value = '';
@@ -514,8 +516,9 @@ export function PdfStudio({
       window.setTimeout(() => URL.revokeObjectURL(url), 30000);
       onDocumentMetaChange(result.filename, Math.max(1, Math.round(files.reduce((sum, file) => sum + file.size, 0) / 1024)) + ' KB');
       const mergedPageCount = result.pageCount ?? info.pageCount;
-      const previewNote = info.pages.length < mergedPageCount ? ' Preview limited to first ' + info.pages.length + ' pages in the editor.' : '';
-      commitPages(info.pages, 'Merged · Ready to edit', 'Merged ' + files.length + ' PDFs into ' + mergedPageCount + ' pages. Original PDF content retained in downloaded file.' + previewNote, 'primary');
+      const pageLimitNote = info.pages.length < mergedPageCount ? ' Preview limited to first ' + info.pages.length + ' pages in the editor.' : '';
+      const renderNote = info.previewWarning ? ' Preview warning: ' + info.previewWarning : '';
+      commitPages(info.pages, info.previewWarning ? 'Merged · Preview limited' : 'Merged · Ready to edit', 'Merged ' + files.length + ' PDFs into ' + mergedPageCount + ' pages. Original PDF content retained in downloaded file.' + pageLimitNote + renderNote, info.previewWarning ? 'warning' : 'primary');
       setActivePageIdx(0);
       onRecordRevision('Merged ' + files.length + ' PDF files', mergedPageCount);
       setRibbonNote('Merged ' + files.length + ' PDFs · ' + mergedPageCount + ' pages · downloaded original-quality PDF');
