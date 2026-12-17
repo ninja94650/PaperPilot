@@ -17,7 +17,9 @@ export async function renderPdfWithPdfJs(file: File): Promise<RenderedPdfResult>
   const pdf = await loadingTask.promise;
 
   const totalPages = pdf.numPages;
-  const maxPagesToRender = Math.min(totalPages, 24);
+  // Keep the complete document available to the editor for ordinary-sized PDFs.
+  // The UI reports when an unusually large file exceeds this safety limit.
+  const maxPagesToRender = Math.min(totalPages, 200);
   const baseTitle = file.name.replace(/\.pdf$/i, '');
   const pages: PdfPageItem[] = [];
 
