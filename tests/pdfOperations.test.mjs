@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
-import { extractPagesFromPdf, mergePdfs, parsePageRange, splitPdfIntoPages } from '../src/utils/pdfOperations.ts';
+import { extractPagesFromPdf, mergePdfs, parsePageRange, resolveSourcePageOrder, splitPdfIntoPages } from '../src/utils/pdfOperations.ts';
 
 async function fixture(name, pageCount) {
   const pdf = await PDFDocument.create();
@@ -62,4 +62,27 @@ test('page range parser validates and de-duplicates ranges', () => {
 test('split rejects a one-page PDF rather than producing a misleading result', async () => {
   const source = await fixture('single.pdf', 1);
   await assert.rejects(splitPdfIntoPages(source), /only one page/);
+});
+
+test('resolves the current reordered preview to its original source page indexes', () => {
+  assert.deepEqual(resolveSourcePageOrder(['upload-123-3', 'upload-123-1', 'upload-123-2'], 3), [2, 0, 1]);
+  assert.throws(() => resolveSourcePageOrder(['upload-123-1', 'upload-123-1', 'upload-123-3'], 3), /inserted, duplicated, or unmapped/);
+  assert.throws(() => resolveSourcePageOrder(['upload-123-1'], 3), /no longer matches/);
+});
+
+test('split accepts a validated page order for page reallocation', async () => {
+  const sourcePdf = await PDFDocument.create();
+  sourcePdf.addPage([300, 400]);
+  sourcePdf.addPage([320, 420]);
+  sourcePdf.addPage([340, 440]);
+  const source = new File([await sourcePdf.save()], 'ordered.pdf', { type: 'application/pdf' });
+  const results = await splitPdfIntoPages(source, [2, 0, 1]);
+  assert.deepEqual(results.map((result) => result.filename.match(/source-(\\d+)\\.pdf$/)?.[1]), ['3', '1', '2']);
+  const dimensions = [];
+  for (const result of results) {
+    const output = await PDFDocument.load(result.bytes);
+    dimensions.push(output.getPage(0).getSize());
+  }
+  assert.deepEqual(dimensions.map((size) => size.width), [340, 300, 320]);
+  await assert.rejects(splitPdfIntoPages(source, [0, 0, 2]), /every source page exactly once/);
 });
