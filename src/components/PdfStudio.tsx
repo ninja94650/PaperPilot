@@ -46,6 +46,7 @@ import {
   mergePdfs,
   splitPdfIntoPages,
   extractPagesFromPdf,
+  resolveSourcePageOrder,
 } from '../utils/pdfEngine';
 
 interface PdfStudioProps {
@@ -579,9 +580,10 @@ export function PdfStudio({
     }
     setIsExporting(true);
     try {
+      const sourcePageOrder = resolveSourcePageOrder(pages.map((page) => page.id), pages.length);
       const results = mode === 'split'
-        ? await splitPdfIntoPages(sourcePdfFile)
-        : [await extractPagesFromPdf(sourcePdfFile, String(safeActiveIdx + 1))];
+        ? await splitPdfIntoPages(sourcePdfFile, sourcePageOrder)
+        : [await extractPagesFromPdf(sourcePdfFile, String(sourcePageOrder[safeActiveIdx] + 1))];
       for (const result of results) {
         const buffer = result.bytes.slice().buffer as ArrayBuffer;
         const url = URL.createObjectURL(new Blob([buffer], { type: 'application/pdf' }));
