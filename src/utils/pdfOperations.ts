@@ -78,20 +78,39 @@ export async function extractPagesFromPdf(file: File, range: string): Promise<Pd
 }
 
 
-export async function splitPdfIntoPages(file: File): Promise<PdfResult[]> {
+export function resolveSourcePageOrder(pageIds: string[], sourcePageCount: number): number[] {
+  if (pageIds.length !== sourcePageCount) {
+    throw new Error('The current page arrangement no longer matches the source PDF. Reopen the source before splitting or extracting.');
+  }
+  const indices = pageIds.map((id) => {
+    const match = id.match(/-(\\d+)$/);
+    return match ? Number(match[1]) - 1 : -1;
+  });
+  if (indices.some((index) => !Number.isInteger(index) || index < 0 || index >= sourcePageCount)
+    || new Set(indices).size !== sourcePageCount) {
+    throw new Error('The page arrangement contains inserted, duplicated, or unmapped pages. Split and Extract require original source pages.');
+  }
+  return indices;
+}
+
+export async function splitPdfIntoPages(file: File, pageOrder?: number[]): Promise<PdfResult[]> {
   const source = await PDFDocument.load(await file.arrayBuffer());
   const count = source.getPageCount();
   if (count < 2) {
     throw new Error('This PDF has only one page, so it cannot be split into multiple files.');
   }
+  const order = pageOrder ?? source.getPageIndices();
+  if (order.length !== count || new Set(order).size !== count || order.some((index) => !Number.isInteger(index) || index < 0 || index >= count)) {
+    throw new Error('Page order must contain every source page exactly once.');
+  }
   const results: PdfResult[] = [];
-  for (let index = 0; index < count; index += 1) {
+  for (const [position, sourceIndex] of order.entries()) {
     const output = await PDFDocument.create();
-    const [page] = await output.copyPages(source, [index]);
+    const [page] = await output.copyPages(source, [sourceIndex]);
     output.addPage(page);
     results.push({
       bytes: await output.save({ useObjectStreams: true }),
-      filename: outputName(file.name, `page-${index + 1}`),
+      filename: outputName(file.name, `page-${position + 1}-source-${sourceIndex + 1}`),
       pageCount: 1,
     });
   }
