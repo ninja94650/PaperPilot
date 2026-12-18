@@ -90,6 +90,7 @@ export function PdfStudio({
   const [showDeleteDocConfirm, setShowDeleteDocConfirm] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [sourcePdfFile, setSourcePdfFile] = useState<File | null>(null);
+  const [sourcePreviewLimited, setSourcePreviewLimited] = useState(false);
   const [mergeQueue, setMergeQueue] = useState<File[]>([]);
 
   // Undo / Redo stacks
@@ -469,6 +470,7 @@ export function PdfStudio({
     try {
       const info = await readUploadedPdfInfo(file);
       setSourcePdfFile(file);
+      setSourcePreviewLimited(Boolean(info.previewWarning));
       onDocumentMetaChange(file.name, `${info.kb} KB`);
       const previewNote = info.previewWarning ? ` Preview warning: ${info.previewWarning}` : '';
       // Opening a different file starts a new history boundary: Undo must never
@@ -532,6 +534,7 @@ export function PdfStudio({
       const mergedFile = new File([mergedBytes], result.filename, { type: 'application/pdf' });
       const info = await readUploadedPdfInfo(mergedFile);
       setSourcePdfFile(mergedFile);
+      setSourcePreviewLimited(Boolean(info.previewWarning));
       onDocumentMetaChange(result.filename, Math.max(1, Math.round(mergeQueue.reduce((sum, file) => sum + file.size, 0) / 1024)) + ' KB');
       setUndoStack([]);
       setRedoStack([]);
@@ -554,6 +557,12 @@ export function PdfStudio({
     }
   };
   const handleExportPdf = async () => {
+    if (sourcePreviewLimited) {
+      setStatusBadge('Export blocked · Preview incomplete');
+      setStatusTone('warning');
+      setRibbonNote('This PDF could not be fully rendered. Exporting the placeholder preview would discard original page content. Reopen it in a supported browser or use the original PDF until full preview rendering succeeds.');
+      return;
+    }
     setIsExporting(true);
     try {
       await exportPagesToPdf(documentName, pages, protection);
@@ -883,7 +892,7 @@ export function PdfStudio({
           <button
             type="button"
             onClick={handleExportPdf}
-            disabled={isExporting}
+            disabled={isExporting || sourcePreviewLimited}
             className="ultron-glow-cta inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-opacity duration-150 cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
           >
             <Download className="w-4 h-4" aria-hidden="true" />
@@ -1739,7 +1748,7 @@ export function PdfStudio({
           <button
             type="button"
             onClick={handleExportPdf}
-            disabled={isExporting}
+            disabled={isExporting || sourcePreviewLimited}
             className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline hover:border-light-primary dark:hover:border-dark-primary text-light-on-surface dark:text-dark-on-surface font-label text-xs font-medium transition-colors duration-150 cursor-pointer disabled:opacity-60"
           >
             <Download className="w-4 h-4" aria-hidden="true" />
