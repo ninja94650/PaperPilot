@@ -42,7 +42,7 @@ test('split creates one source-preserving PDF for every page', async () => {
   for (const [index, result] of results.entries()) {
     assert.equal(result.pageCount, 1);
     assert.equal(await countPages(result.bytes), 1);
-    assert.match(result.filename, new RegExp(`page-${index + 1}\\.pdf$`));
+    assert.match(result.filename, new RegExp(`page-${index + 1}\.pdf$`));
   }
 });
 
@@ -77,7 +77,7 @@ test('split accepts a validated page order for page reallocation', async () => {
   sourcePdf.addPage([340, 440]);
   const source = new File([await sourcePdf.save()], 'ordered.pdf', { type: 'application/pdf' });
   const results = await splitPdfIntoPages(source, [2, 0, 1]);
-  assert.deepEqual(results.map((result) => result.filename.match(/source-(\d+)\\.pdf$/)?.[1]), ['3', '1', '2']);
+  assert.deepEqual(results.map((result) => result.filename.match(/source-(\d+)\.pdf$/)?.[1]), ['3', '1', '2']);
   const dimensions = [];
   for (const result of results) {
     const output = await PDFDocument.load(result.bytes);
