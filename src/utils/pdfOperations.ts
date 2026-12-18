@@ -83,7 +83,7 @@ export function resolveSourcePageOrder(pageIds: string[], sourcePageCount: numbe
     throw new Error('The current page arrangement no longer matches the source PDF. Reopen the source before splitting or extracting.');
   }
   const indices = pageIds.map((id) => {
-    const match = id.match(/-(\\d+)$/);
+    const match = id.match(/-(\d+)$/);
     return match ? Number(match[1]) - 1 : -1;
   });
   if (indices.some((index) => !Number.isInteger(index) || index < 0 || index >= sourcePageCount)
