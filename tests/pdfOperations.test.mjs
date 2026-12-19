@@ -42,7 +42,7 @@ test('split creates one source-preserving PDF for every page', async () => {
   for (const [index, result] of results.entries()) {
     assert.equal(result.pageCount, 1);
     assert.equal(await countPages(result.bytes), 1);
-    assert.match(result.filename, new RegExp(`page-${index + 1}\.pdf$`));
+    assert.equal(result.filename.endsWith(`page-${index + 1}-source-${index + 1}.pdf`), true);
   }
 });
 
