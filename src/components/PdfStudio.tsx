@@ -601,7 +601,7 @@ export function PdfStudio({
       setStatusTone('success');
       setRibbonNote(mode === 'split'
         ? `Split ${sourcePdfFile.name} into ${results.length} original-content PDF files.`
-        : `Extracted original PDF page ${safeActiveIdx + 1} from ${sourcePdfFile.name}.`);
+        : `Extracted original PDF page ${sourcePageOrder[safeActiveIdx] + 1} from ${sourcePdfFile.name}.`);
     } catch (error) {
       setStatusBadge(mode === 'split' ? 'Split failed' : 'Extract failed');
       setStatusTone('warning');
