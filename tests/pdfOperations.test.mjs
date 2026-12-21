@@ -70,6 +70,20 @@ test('resolves the current reordered preview to its original source page indexes
   assert.throws(() => resolveSourcePageOrder(['upload-123-1'], 3), /no longer matches/);
 });
 
+test('extract follows the selected page after the preview has been reordered', async () => {
+  const sourcePdf = await PDFDocument.create();
+  sourcePdf.addPage([300, 400]);
+  sourcePdf.addPage([320, 420]);
+  sourcePdf.addPage([340, 440]);
+  const source = new File([await sourcePdf.save()], 'extract-reordered.pdf', { type: 'application/pdf' });
+  const sourceOrder = resolveSourcePageOrder(['upload-77-3', 'upload-77-1', 'upload-77-2'], 3);
+  const selectedSourceIndex = sourceOrder[0];
+  const result = await extractPagesFromPdf(source, String(selectedSourceIndex + 1));
+  const extracted = await PDFDocument.load(result.bytes);
+  assert.equal(extracted.getPageCount(), 1);
+  assert.deepEqual(extracted.getPage(0).getSize(), { width: 340, height: 440 });
+});
+
 test('split accepts a validated page order for page reallocation', async () => {
   const sourcePdf = await PDFDocument.create();
   sourcePdf.addPage([300, 400]);
