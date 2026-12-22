@@ -35,6 +35,13 @@ test('prepares a one-file merged preview without requiring a second PDF', async 
   assert.equal(result.filename, 'paperpilot-merged.pdf');
 });
 
+test('merge rejects mixed selections containing a non-PDF instead of silently skipping it', async () => {
+  const source = await fixture('valid.pdf', 1);
+  const invalid = new File(['not a PDF'], 'notes.txt', { type: 'text/plain' });
+  await assert.rejects(mergePdfs([source, invalid]), /notes\.txt.*not a PDF/);
+  await assert.rejects(mergePdfs([]), /Select at least one PDF/);
+});
+
 test('split creates one source-preserving PDF for every page', async () => {
   const source = await fixture('split-me.pdf', 3);
   const results = await splitPdfIntoPages(source);
