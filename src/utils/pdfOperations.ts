@@ -37,13 +37,18 @@ export async function mergePdfs(
   const normalized: { file: File; pageRange?: string; rotation?: number }[] = files.map((item) =>
     item instanceof File ? { file: item } : item,
   );
-  const pdfItems = normalized.filter(
-    (item) => item.file.type === 'application/pdf' || item.file.name.toLowerCase().endsWith('.pdf'),
+  if (normalized.length === 0) {
+    throw new Error('Select at least one PDF file to prepare a merged preview.');
+  }
+  const invalidFile = normalized.find(
+    (item) => item.file.type !== 'application/pdf' && !item.file.name.toLowerCase().endsWith('.pdf'),
   );
-  if (pdfItems.length < 1) throw new Error('Select at least one PDF file to prepare a merged preview.');
+  if (invalidFile) {
+    throw new Error(`"${invalidFile.file.name}" is not a PDF file. Remove it and try again.`);
+  }
 
   const merged = await PDFDocument.create();
-  for (const item of pdfItems) {
+  for (const item of normalized) {
     const source = await PDFDocument.load(await item.file.arrayBuffer());
     const totalPages = source.getPageCount();
     const indices = item.pageRange
