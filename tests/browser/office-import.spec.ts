@@ -107,3 +107,13 @@ test('imports a real OOXML PPTX package into Presentation Studio', async ({ page
   await expect(page.getByPlaceholder('Slide title')).toHaveValue('Browser Fixture Deck');
   await expect(page.locator('textarea')).toHaveValue('PPTX import works');
 });
+
+test('keeps PDF password protection unavailable instead of presenting a fake lock', async ({ page }) => {
+  await page.goto('/');
+  await page.getByText('PDF Studio', { exact: true }).first().click();
+  await expect(page.getByRole('heading', { name: 'PDF Studio' })).toBeVisible();
+
+  const passwordControl = page.getByRole('button', { name: 'Password protection unavailable' });
+  await expect(passwordControl).toBeDisabled();
+  await expect(page.getByRole('heading', { name: 'Password Lock' })).toHaveCount(0);
+});
