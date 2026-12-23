@@ -108,8 +108,6 @@ export function PdfStudio({
   // Modals
   const [signatureModalOpen, setSignatureModalOpen] = useState(false);
   const [signatureName, setSignatureName] = useState('Alex Kim');
-  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
-  const [passwordInput, setPasswordInput] = useState('');
 
   // Drawing state
   const [activeStroke, setActiveStroke] = useState<{
@@ -774,12 +772,6 @@ export function PdfStudio({
               <span className={`font-mono text-xs font-medium ${statusColorClass}`}>
                 {statusBadge}
               </span>
-              {protection.passwordEnabled && (
-                <span className="inline-flex items-center gap-1 font-mono text-[11px] text-light-primary dark:text-dark-primary">
-                  <Lock className="w-3 h-3" />
-                  AES-256 Lock
-                </span>
-              )}
             </div>
             <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
               {pages.length} {pages.length === 1 ? 'page' : 'pages'} · {documentSize} · Browser-side (pdf-lib) · No server upload
@@ -1806,82 +1798,6 @@ export function PdfStudio({
                 className="px-4 py-1.5 rounded-lg bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container text-xs font-medium cursor-pointer"
               >
                 Insert Signature
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Password Lock Modal */}
-      {passwordModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-sm rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant shadow-e2 p-5 flex flex-col gap-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-headline text-base font-semibold text-light-on-surface dark:text-dark-on-surface">
-                Password Lock
-              </h3>
-              <button
-                type="button"
-                onClick={() => setPasswordModalOpen(false)}
-                aria-label="Close dialog"
-                className="text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <p className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant leading-relaxed">
-              Configure a local password requirement flag for this document session.
-            </p>
-            <input
-              type="password"
-              value={passwordInput}
-              onChange={(e) => setPasswordInput(e.target.value)}
-              placeholder="Enter document password"
-              className="w-full rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-high px-3 py-2 text-sm text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:border-light-primary dark:focus:border-dark-primary"
-            />
-            <div className="flex items-center justify-end gap-2">
-              {protection.passwordEnabled && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setProtection((prev) => ({
-                      ...prev,
-                      passwordEnabled: false,
-                      passwordHint: '',
-                    }));
-                    setPasswordInput('');
-                    setStatusBadge('Edited · Password removed');
-                    setRibbonNote('Password lock disabled for this PDF');
-                    setPasswordModalOpen(false);
-                  }}
-                  className="mr-auto px-3 py-1.5 rounded-lg text-xs font-medium text-light-error dark:text-dark-error cursor-pointer"
-                >
-                  Remove lock
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setPasswordModalOpen(false)}
-                className="px-3 py-1.5 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium text-light-on-surface dark:text-dark-on-surface cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setProtection((prev) => ({
-                    ...prev,
-                    passwordEnabled: true,
-                    passwordHint: passwordInput ? 'Custom password set' : 'Session lock active',
-                  }));
-                  setStatusBadge('Protected · Password lock enabled');
-                  setStatusTone('primary');
-                  setRibbonNote('Password protection configured for this PDF');
-                  setPasswordModalOpen(false);
-                }}
-                className="px-4 py-1.5 rounded-lg bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container text-xs font-medium cursor-pointer"
-              >
-                Enable Lock
               </button>
             </div>
           </div>
