@@ -7,6 +7,25 @@ function outputName(source: string, suffix: string) {
   return `${stem}-${suffix}.pdf`;
 }
 
+export function validatePageOrder(order: number[], totalPages: number): number[] {
+  if (!Number.isInteger(totalPages) || totalPages < 1) {
+    throw new Error('The source PDF must contain at least one page.');
+  }
+  if (order.length !== totalPages || order.some((index) =>
+    !Number.isInteger(index) || index < 0 || index >= totalPages
+  ) || new Set(order).size !== totalPages) {
+    throw new Error('Page order must contain every source page exactly once.');
+  }
+  return [...order];
+}
+
+function validatePageIndices(indices: number[], totalPages: number, label: string): number[] {
+  if (indices.some((index) => !Number.isInteger(index) || index < 0 || index >= totalPages)) {
+    throw new Error(`${label} contains an invalid source page index.`);
+  }
+  return [...new Set(indices)];
+}
+
 export function parsePageRange(range: string, total: number): number[] {
   if (!range || range.trim().toLowerCase() === 'all') {
     return Array.from({ length: total }, (_, i) => i);
@@ -104,10 +123,7 @@ export async function splitPdfIntoPages(file: File, pageOrder?: number[]): Promi
   if (count < 2) {
     throw new Error('This PDF has only one page, so it cannot be split into multiple files.');
   }
-  const order = pageOrder ?? source.getPageIndices();
-  if (order.length !== count || new Set(order).size !== count || order.some((index) => !Number.isInteger(index) || index < 0 || index >= count)) {
-    throw new Error('Page order must contain every source page exactly once.');
-  }
+  const order = validatePageOrder(pageOrder ?? source.getPageIndices(), count);
   const results: PdfResult[] = [];
   for (const [position, sourceIndex] of order.entries()) {
     const output = await PDFDocument.create();
