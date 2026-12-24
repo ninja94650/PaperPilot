@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
-import { extractPagesFromPdf, mergePdfs, parsePageRange, resolveSourcePageOrder, splitPdfIntoPages } from '../src/utils/pdfOperations.ts';
+import { extractPagesFromPdf, mergePdfs, parsePageRange, resolveSourcePageOrder, splitPdfIntoPages, validatePageOrder, reorderPagesInPdf, rotatePagesInPdf, deletePagesFromPdf } from '../src/utils/pdfOperations.ts';
 
 async function fixture(name, pageCount) {
   const pdf = await PDFDocument.create();
@@ -106,4 +106,33 @@ test('split accepts a validated page order for page reallocation', async () => {
   }
   assert.deepEqual(dimensions.map((size) => size.width), [340, 300, 320]);
   await assert.rejects(splitPdfIntoPages(source, [0, 0, 2]), /every source page exactly once/);
+});
+
+test('page order validation rejects duplicate, missing and out-of-range indexes', () => {
+  assert.deepEqual(validatePageOrder([2, 0, 1], 3), [2, 0, 1]);
+  assert.throws(() => validatePageOrder([0, 0, 2], 3), /every source page exactly once/);
+  assert.throws(() => validatePageOrder([0, 1], 3), /every source page exactly once/);
+  assert.throws(() => validatePageOrder([0, 1, 3], 3), /every source page exactly once/);
+});
+
+test('reorder operation preserves requested source-page dimensions', async () => {
+  const doc = await PDFDocument.create();
+  doc.addPage([300, 400]); doc.addPage([320, 420]); doc.addPage([340, 440]);
+  const file = new File([await doc.save()], 'reorder.pdf', { type: 'application/pdf' });
+  const result = await reorderPagesInPdf(file, [2, 0, 1]);
+  const reordered = await PDFDocument.load(result.bytes);
+  assert.deepEqual(reordered.getPages().map((page) => page.getSize().width), [340, 300, 320]);
+  await assert.rejects(reorderPagesInPdf(file, [0, 0, 2]), /every source page exactly once/);
+});
+
+test('rotation and deletion reject invalid page indexes instead of silently ignoring them', async () => {
+  const file = await fixture('validate-indexes.pdf', 3);
+  await assert.rejects(rotatePagesInPdf(file, [3]), /invalid source page index/);
+  await assert.rejects(deletePagesFromPdf(file, [-1]), /invalid source page index/);
+  const rotated = await rotatePagesInPdf(file, [1], 90);
+  const rotatedPdf = await PDFDocument.load(rotated.bytes);
+  assert.equal(rotatedPdf.getPage(1).getRotation().angle, 90);
+  const deleted = await deletePagesFromPdf(file, [1]);
+  const deletedPdf = await PDFDocument.load(deleted.bytes);
+  assert.equal(deletedPdf.getPageCount(), 2);
 });
