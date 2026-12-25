@@ -138,3 +138,55 @@ export async function splitPdfIntoPages(file: File, pageOrder?: number[]): Promi
   return results;
 }
 
+export async function reorderPagesInPdf(file: File, pageOrder: number[]): Promise<PdfResult> {
+  const source = await PDFDocument.load(await file.arrayBuffer());
+  const order = validatePageOrder(pageOrder, source.getPageCount());
+  const output = await PDFDocument.create();
+  const copied = await output.copyPages(source, order);
+  copied.forEach((page) => output.addPage(page));
+  return {
+    bytes: await output.save({ useObjectStreams: true }),
+    filename: outputName(file.name, 'reordered'),
+    pageCount: output.getPageCount(),
+  };
+}
+
+export async function rotatePagesInPdf(file: File, pageIndices: number[], angle = 90): Promise<PdfResult> {
+  if (!Number.isFinite(angle) || angle % 90 !== 0) {
+    throw new Error('Rotation must be a finite multiple of 90 degrees.');
+  }
+  const source = await PDFDocument.load(await file.arrayBuffer());
+  const indices = validatePageIndices(pageIndices, source.getPageCount(), 'Rotation selection');
+  const selected = new Set(indices);
+  const output = await PDFDocument.create();
+  const copied = await output.copyPages(source, source.getPageIndices());
+  copied.forEach((page, index) => {
+    if (selected.has(index)) {
+      page.setRotation(degrees((page.getRotation().angle + angle + 360) % 360));
+    }
+    output.addPage(page);
+  });
+  return {
+    bytes: await output.save({ useObjectStreams: true }),
+    filename: outputName(file.name, 'rotated'),
+    pageCount: output.getPageCount(),
+  };
+}
+
+export async function deletePagesFromPdf(file: File, pageIndices: number[]): Promise<PdfResult> {
+  const source = await PDFDocument.load(await file.arrayBuffer());
+  const indices = validatePageIndices(pageIndices, source.getPageCount(), 'Deletion selection');
+  if (indices.length === source.getPageCount()) {
+    throw new Error('A PDF must retain at least one page.');
+  }
+  const removed = new Set(indices);
+  const remaining = source.getPageIndices().filter((index) => !removed.has(index));
+  const output = await PDFDocument.create();
+  const copied = await output.copyPages(source, remaining);
+  copied.forEach((page) => output.addPage(page));
+  return {
+    bytes: await output.save({ useObjectStreams: true }),
+    filename: outputName(file.name, 'edited'),
+    pageCount: output.getPageCount(),
+  };
+}
