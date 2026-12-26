@@ -6,7 +6,6 @@ import {
   CheckSquare,
   Copy,
   Download,
-  Eraser,
   FilePlus2,
   FileText,
   GitMerge,
@@ -43,8 +42,11 @@ import type {
 } from '../types/paperpilot';
 import {
   exportPagesToPdf,
-  exportSinglePageToPdf,
   readUploadedPdfInfo,
+  mergePdfs,
+  splitPdfIntoPages,
+  extractPagesFromPdf,
+  resolveSourcePageOrder,
 } from '../utils/pdfEngine';
 
 interface PdfStudioProps {
@@ -88,6 +90,8 @@ export function PdfStudio({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showDeleteDocConfirm, setShowDeleteDocConfirm] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [sourcePdfFile, setSourcePdfFile] = useState<File | null>(null);
+  const [mergeQueue, setMergeQueue] = useState<File[]>([]);
 
   // Undo / Redo stacks
   const [undoStack, setUndoStack] = useState<PdfPageItem[][]>([]);
@@ -104,8 +108,6 @@ export function PdfStudio({
   // Modals
   const [signatureModalOpen, setSignatureModalOpen] = useState(false);
   const [signatureName, setSignatureName] = useState('Alex Kim');
-  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
-  const [passwordInput, setPasswordInput] = useState('');
 
   // Drawing state
   const [activeStroke, setActiveStroke] = useState<{
@@ -116,6 +118,7 @@ export function PdfStudio({
   const pageRefs = useRef<(HTMLElement | null)[]>([]);
   const openPdfInputRef = useRef<HTMLInputElement>(null);
   const mergePdfInputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
 
   const safeActiveIdx = Math.min(activePageIdx, Math.max(0, pages.length - 1));
   const currentPage = pages[safeActiveIdx] ?? pages[0];
@@ -220,16 +223,53 @@ export function PdfStudio({
     );
   };
 
-  const handleAddImage = () => {
-    addBlockToActivePage(
-      {
-        id: `blk-${Date.now()}`,
-        kind: 'image',
-        text: 'Embedded Image Block (240 × 140 px)',
-      },
-      'Edited · Image placed',
-      `Image placeholder inserted on Page ${safeActiveIdx + 1}`,
-    );
+  const handleAddImage = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    const isPng = file.type === 'image/png' || file.name.toLowerCase().endsWith('.png');
+    const isJpeg =
+      file.type === 'image/jpeg' ||
+      /\.jpe?g$/i.test(file.name);
+    if (!isPng && !isJpeg) {
+      setStatusBadge('Image not supported');
+      setStatusTone('warning');
+      setRibbonNote('Choose a PNG or JPEG image. WebP and other formats are not supported here yet.');
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setStatusBadge('Image too large');
+      setStatusTone('warning');
+      setRibbonNote('Choose an image smaller than 8 MB to keep the browser workspace responsive.');
+      return;
+    }
+
+    try {
+      const imageData = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () =>
+          typeof reader.result === 'string'
+            ? resolve(reader.result)
+            : reject(new Error('Unable to read image.'));
+        reader.onerror = () => reject(new Error('Unable to read image.'));
+        reader.readAsDataURL(file);
+      });
+      addBlockToActivePage(
+        {
+          id: `blk-${Date.now()}`,
+          kind: 'image',
+          text: file.name,
+          imageData,
+        },
+        'Edited · Image inserted',
+        `Inserted ${file.name} on Page ${safeActiveIdx + 1}; image data stays in this browser session until saved or exported.`,
+      );
+    } catch {
+      setStatusBadge('Image import failed');
+      setStatusTone('warning');
+      setRibbonNote('The selected image could not be read. Try another PNG or JPEG file.');
+    }
   };
 
   const handleAddLink = () => {
@@ -307,19 +347,6 @@ export function PdfStudio({
       `Signature text overlay placed on Page ${safeActiveIdx + 1}`,
     );
     setSignatureModalOpen(false);
-  };
-
-  const handleAddRedact = () => {
-    selectTool('redact');
-    addBlockToActivePage(
-      {
-        id: `blk-${Date.now()}`,
-        kind: 'redact',
-        text: 'REDACTED CONFIDENTIAL DATA',
-      },
-      'Edited · Redaction applied',
-      `Redaction bar placed on Page ${safeActiveIdx + 1}`,
-    );
   };
 
   const handleRotatePage = () => {
@@ -420,75 +447,111 @@ export function PdfStudio({
   };
 
   const handleOpenPdfFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const info = await readUploadedPdfInfo(file);
-      onDocumentMetaChange(file.name, `${info.kb} KB`);
-      commitPages(
-        info.pages,
-        'Opened · Online editing',
-        `Loaded ${file.name} (${info.pageCount} page${info.pageCount === 1 ? '' : 's'}) locally`,
-        'primary',
-      );
-      setActivePageIdx(0);
-      onRecordRevision(`Opened ${file.name}`, info.pages.length);
-    } finally {
+    const selectedFiles = Array.from(e.target.files ?? []);
+    if (!selectedFiles.length) return;
+    if (selectedFiles.length > 1) {
+      const invalid = selectedFiles.find((file) => file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'));
       e.target.value = '';
-    }
-  };
-
-  const handleMergePdfFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) {
+      if (invalid) {
+        setStatusBadge('Invalid file selected');
+        setStatusTone('warning');
+        setRibbonNote(`"${invalid.name}" is not a PDF. Select PDF files only.`);
+        return;
+      }
+      setMergeQueue((previous) => [...previous, ...selectedFiles]);
+      setStatusBadge('Multiple PDFs selected');
+      setStatusTone('primary');
+      setRibbonNote(`${selectedFiles.length} PDFs selected. Arrange their order and build the merged preview below.`);
       return;
     }
+    const file = selectedFiles[0];
     try {
       const info = await readUploadedPdfInfo(file);
-      const next = [...clonePages(pages), ...info.pages];
-      commitPages(
-        next,
-        `Merged · ${next.length} pages (pdf-lib)`,
-        `Merged ${file.name} locally in browser`,
-        'primary',
-      );
-      setActivePageIdx(next.length - 1);
+      setSourcePdfFile(file);
+      onDocumentMetaChange(file.name, `${info.kb} KB`);
+      const previewNote = info.previewWarning ? ` Preview warning: ${info.previewWarning}` : '';
+      // Opening a different file starts a new history boundary: Undo must never
+      // restore pages from the document that was previously open.
+      setUndoStack([]);
+      setRedoStack([]);
+      setActivePageIdx(0);
+      onPagesChange(info.pages, `Loaded ${file.name} (${info.pageCount} page${info.pageCount === 1 ? '' : 's'}) locally.${previewNote}`);
+      setStatusBadge(info.previewWarning ? 'Opened · Preview limited' : 'Opened · Online editing');
+      setStatusTone(info.previewWarning ? 'warning' : 'primary');
+      setRibbonNote(info.previewWarning || `Loaded ${file.name} · ${info.pageCount} pages`);
+      onRecordRevision(`Opened ${file.name}`, info.pages.length);
+    } catch (error) {
+      setStatusBadge('Open failed');
+      setStatusTone('warning');
+      setRibbonNote(error instanceof Error ? error.message : 'Unable to open this PDF. Check that the file is valid and not damaged.');
     } finally {
       e.target.value = '';
     }
   };
 
-  const handleQuickAppendAppendix = () => {
-    const nextNum = pages.length + 1;
-    const next = clonePages(pages);
-    next.push({
-      id: `merge-${Date.now()}`,
-      title: `Merged Appendix (${nextNum})`,
-      rot: 0,
-      watermark: false,
-      drawings: [],
-      blocks: [
-        {
-          id: `m-h-${Date.now()}`,
-          kind: 'heading',
-          text: `Merged Appendix · Page ${nextNum}`,
-        },
-        {
-          id: `m-p-${Date.now()}`,
-          kind: 'paragraph',
-          text: 'Appended locally in browser via pdf-lib without server upload.',
-        },
-      ],
+  const handleMergePdfFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (!files.length) return;
+    const invalid = files.find((file) => file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'));
+    if (invalid) {
+      setStatusBadge('Invalid file selected');
+      setStatusTone('warning');
+      setRibbonNote(`"${invalid.name}" is not a PDF. Select PDF files only.`);
+      return;
+    }
+    setMergeQueue((previous) => {
+      const known = new Set(previous.map((file) => `${file.name}:${file.size}:${file.lastModified}`));
+      const additions = files.filter((file) => !known.has(`${file.name}:${file.size}:${file.lastModified}`));
+      return [...previous, ...additions];
     });
-    commitPages(
-      next,
-      `Merged · ${next.length} pages (pdf-lib)`,
-      'Merged appendix page locally in browser',
-      'primary',
-    );
-    setTimeout(() => scrollToPage(next.length - 1), 60);
+    setStatusBadge('Merge queue ready');
+    setStatusTone('primary');
+    setRibbonNote(`${files.length} PDF file(s) added. Arrange the source order, then build a merged preview.`);
   };
 
+  const moveMergeQueueItem = (index: number, direction: -1 | 1) => {
+    setMergeQueue((previous) => {
+      const target = index + direction;
+      if (target < 0 || target >= previous.length) return previous;
+      const next = [...previous];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  };
+
+  const handleBuildMergedPreview = async () => {
+    if (!mergeQueue.length) return;
+    setIsExporting(true);
+    try {
+      // One or more selected PDFs become a single working document. The
+      // resulting source file remains in memory so page operations work on it.
+      const result = await mergePdfs(mergeQueue);
+      const mergedBytes = result.bytes.slice().buffer as ArrayBuffer;
+      const mergedFile = new File([mergedBytes], result.filename, { type: 'application/pdf' });
+      const info = await readUploadedPdfInfo(mergedFile);
+      setSourcePdfFile(mergedFile);
+      onDocumentMetaChange(result.filename, Math.max(1, Math.round(mergeQueue.reduce((sum, file) => sum + file.size, 0) / 1024)) + ' KB');
+      setUndoStack([]);
+      setRedoStack([]);
+      setActivePageIdx(0);
+      onPagesChange(
+        info.pages,
+        `Merged preview built from ${mergeQueue.length} PDF file(s), ${result.pageCount ?? info.pageCount} pages. Reorder individual pages in Organize before exporting.${info.previewWarning ? ' ' + info.previewWarning : ''}`,
+      );
+      setStatusBadge('Merged preview ready');
+      setStatusTone(info.previewWarning ? 'warning' : 'success');
+      setRibbonNote(`Preview ready · ${mergeQueue.length} source file(s) · ${result.pageCount ?? info.pageCount} pages · use Organize to reallocate pages, then Export PDF.`);
+      onRecordRevision(`Prepared merged preview from ${mergeQueue.length} PDFs`, result.pageCount ?? info.pageCount);
+      setMergeQueue([]);
+    } catch (error) {
+      setStatusBadge('Merge preview failed');
+      setStatusTone('warning');
+      setRibbonNote(error instanceof Error ? error.message : 'Unable to build the merged PDF preview.');
+    } finally {
+      setIsExporting(false);
+    }
+  };
   const handleExportPdf = async () => {
     setIsExporting(true);
     try {
@@ -497,28 +560,50 @@ export function PdfStudio({
       setStatusTone('success');
       setRibbonNote(`Exported ${documentName} via pdf-lib`);
       onRecordRevision(`Exported ${documentName}`, pages.length);
-    } catch {
+    } catch (error) {
       setStatusBadge('Export failed');
       setStatusTone('warning');
-      setRibbonNote('Unable to build PDF — please try again');
+      setRibbonNote(error instanceof Error ? error.message : 'Unable to build the PDF. Please try again.');
     } finally {
       setIsExporting(false);
     }
   };
 
   const handleExtractPage = async (mode: 'split' | 'extract') => {
+    if (!sourcePdfFile) {
+      setStatusBadge('Open a PDF first');
+      setStatusTone('warning');
+      setRibbonNote('Open a source PDF before using Split or Extract. The original PDF is required to preserve page content.');
+      return;
+    }
     setIsExporting(true);
     try {
-      await exportSinglePageToPdf(documentName, currentPage, safeActiveIdx + 1);
-      setStatusBadge(
-        mode === 'split'
-          ? `Split ready · Page ${safeActiveIdx + 1}`
-          : `Extracted · Page ${safeActiveIdx + 1}`,
-      );
+      const sourcePageOrder = resolveSourcePageOrder(pages.map((page) => page.id), pages.length);
+      const results = mode === 'split'
+        ? await splitPdfIntoPages(sourcePdfFile, sourcePageOrder)
+        : [await extractPagesFromPdf(sourcePdfFile, String(sourcePageOrder[safeActiveIdx] + 1))];
+      for (const result of results) {
+        const buffer = result.bytes.slice().buffer as ArrayBuffer;
+        const url = URL.createObjectURL(new Blob([buffer], { type: 'application/pdf' }));
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = result.filename;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+        // Space browser downloads so multiple split files are not dropped by the browser.
+        if (mode === 'split') await new Promise((resolve) => window.setTimeout(resolve, 180));
+      }
+      setStatusBadge(mode === 'split' ? 'Split files downloaded' : 'Page extracted');
       setStatusTone('success');
-      setRibbonNote(
-        `Page ${safeActiveIdx + 1} ${mode === 'split' ? 'isolated and downloaded' : 'extracted locally'} via pdf-lib`,
-      );
+      setRibbonNote(mode === 'split'
+        ? `Split ${sourcePdfFile.name} into ${results.length} original-content PDF files.`
+        : `Extracted original PDF page ${sourcePageOrder[safeActiveIdx] + 1} from ${sourcePdfFile.name}.`);
+    } catch (error) {
+      setStatusBadge(mode === 'split' ? 'Split failed' : 'Extract failed');
+      setStatusTone('warning');
+      setRibbonNote(error instanceof Error ? error.message : 'The requested PDF operation failed.');
     } finally {
       setIsExporting(false);
     }
@@ -595,6 +680,12 @@ export function PdfStudio({
     }`;
 
   const handleStartBlankPdf = () => {
+    // A blank draft has no source PDF; prevent Split/Extract from acting on
+    // the previously opened file and isolate its Undo/Redo history.
+    setSourcePdfFile(null);
+    setUndoStack([]);
+    setRedoStack([]);
+    setActivePageIdx(0);
     const blankPage: PdfPageItem = {
       id: `page-blank-${Date.now()}`,
       title: 'Untitled Document',
@@ -666,9 +757,9 @@ export function PdfStudio({
   }
 
   return (
-    <div className="flex-1 px-4 sm:px-6 py-5 max-w-7xl w-full mx-auto flex flex-col gap-4">
+    <div className="flex-1 w-full max-w-[1680px] mx-auto px-3 sm:px-5 xl:px-7 py-4 sm:py-6 flex flex-col gap-4 sm:gap-5">
       {/* Studio Header & Action Bar */}
-      <section className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl px-4 py-3">
+      <section className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/80 dark:border-dark-outline-variant rounded-2xl px-4 sm:px-5 py-4 shadow-sm">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-9 h-9 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant text-light-error dark:text-dark-error flex items-center justify-center shrink-0">
             <FileText className="w-[18px] h-[18px]" aria-hidden="true" />
@@ -681,12 +772,6 @@ export function PdfStudio({
               <span className={`font-mono text-xs font-medium ${statusColorClass}`}>
                 {statusBadge}
               </span>
-              {protection.passwordEnabled && (
-                <span className="inline-flex items-center gap-1 font-mono text-[11px] text-light-primary dark:text-dark-primary">
-                  <Lock className="w-3 h-3" />
-                  AES-256 Lock
-                </span>
-              )}
             </div>
             <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
               {pages.length} {pages.length === 1 ? 'page' : 'pages'} · {documentSize} · Browser-side (pdf-lib) · No server upload
@@ -703,6 +788,7 @@ export function PdfStudio({
               ref={openPdfInputRef}
               type="file"
               accept=".pdf,application/pdf"
+              multiple
               className="sr-only"
               onChange={handleOpenPdfFile}
             />
@@ -722,8 +808,16 @@ export function PdfStudio({
             ref={mergePdfInputRef}
             type="file"
             accept=".pdf,application/pdf"
+            multiple
             className="sr-only"
             onChange={handleMergePdfFile}
+          />
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/png,image/jpeg,.png,.jpg,.jpeg"
+            className="sr-only"
+            onChange={handleAddImage}
           />
 
           {/* Undo / Redo */}
@@ -797,7 +891,7 @@ export function PdfStudio({
       {/* PDF Editor Tabbed Ribbon */}
       <section
         aria-label="PDF editor ribbon"
-        className="bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl overflow-hidden"
+        className="bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/80 dark:border-dark-outline-variant rounded-2xl overflow-hidden shadow-sm"
       >
         {/* Ribbon Tab Strip */}
         <div
@@ -851,7 +945,7 @@ export function PdfStudio({
               </button>
               <button
                 type="button"
-                onClick={handleAddImage}
+                onClick={() => imageInputRef.current?.click()}
                 className={ribbonToolBtnClass(false)}
               >
                 <ImageIcon className="w-3.5 h-3.5" />
@@ -969,7 +1063,7 @@ export function PdfStudio({
               </button>
               <button
                 type="button"
-                onClick={handleQuickAppendAppendix}
+                onClick={() => mergePdfInputRef.current?.click()}
                 className={ribbonToolBtnClass(false)}
               >
                 <GitMerge className="w-3.5 h-3.5" />
@@ -977,7 +1071,7 @@ export function PdfStudio({
               </button>
               <button
                 type="button"
-                onClick={() => mergePdfInputRef.current?.click()}
+                onClick={() => openPdfInputRef.current?.click()}
                 className={ribbonToolBtnClass(false)}
               >
                 <Upload className="w-3.5 h-3.5" />
@@ -1020,12 +1114,12 @@ export function PdfStudio({
             <div className="flex flex-wrap items-center gap-1">
               <button
                 type="button"
-                onClick={handleAddRedact}
-                aria-pressed={activeTool === 'redact'}
-                className={ribbonToolBtnClass(activeTool === 'redact')}
+                disabled
+                aria-disabled="true"
+                title="Secure redaction is unavailable. A visual cover is not sufficient to remove sensitive PDF content."
+                className={`${ribbonToolBtnClass(false)} opacity-50 cursor-not-allowed`}
               >
-                <Eraser className="w-3.5 h-3.5" />
-                <span>Redact</span>
+                <span>Secure redaction unavailable</span>
               </button>
               <button
                 type="button"
@@ -1037,11 +1131,13 @@ export function PdfStudio({
               </button>
               <button
                 type="button"
-                onClick={() => setPasswordModalOpen(true)}
-                className={ribbonToolBtnClass(protection.passwordEnabled)}
+                disabled
+                aria-disabled="true"
+                title="Password encryption is not implemented by the current browser PDF export engine."
+                className={`${ribbonToolBtnClass(false)} opacity-50 cursor-not-allowed`}
               >
                 <Lock className="w-3.5 h-3.5" />
-                <span>Password Lock</span>
+                <span>Password protection unavailable</span>
               </button>
             </div>
           )}
@@ -1071,12 +1167,46 @@ export function PdfStudio({
         </div>
       </section>
 
+      {mergeQueue.length > 0 && (
+        <section aria-label="PDF merge queue" className="rounded-2xl border border-light-primary/40 dark:border-dark-primary/40 bg-light-surface-container-lowest dark:bg-dark-surface-container-low p-4 flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-headline text-sm font-semibold text-light-on-surface dark:text-dark-on-surface">Build merged PDF preview</h2>
+              <p className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">Select one or more PDFs. Arrange source order here, then reorder individual pages in the preview.</p>
+            </div>
+            <button type="button" onClick={() => mergePdfInputRef.current?.click()} className={ribbonToolBtnClass(false)}>
+              <Plus className="w-3.5 h-3.5" /> Add PDFs
+            </button>
+          </div>
+          <ol className="flex flex-col gap-2">
+            {mergeQueue.map((file, index) => (
+              <li key={`${file.name}-${file.size}-${file.lastModified}`} className="flex items-center gap-2 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant p-2">
+                <span className="w-7 h-7 shrink-0 rounded-md bg-light-surface-container dark:bg-dark-surface-container flex items-center justify-center font-mono text-xs">{index + 1}</span>
+                <FileText className="w-4 h-4 shrink-0 text-light-primary dark:text-dark-primary" />
+                <span className="min-w-0 flex-1 truncate text-xs text-light-on-surface dark:text-dark-on-surface" title={file.name}>{file.name}</span>
+                <span className="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">{Math.max(1, Math.round(file.size / 1024))} KB</span>
+                <button type="button" disabled={index === 0} onClick={() => moveMergeQueueItem(index, -1)} aria-label={`Move ${file.name} up`} className="p-1.5 rounded hover:bg-light-surface-container dark:hover:bg-dark-surface-container disabled:opacity-30"><ArrowUp className="w-3.5 h-3.5" /></button>
+                <button type="button" disabled={index === mergeQueue.length - 1} onClick={() => moveMergeQueueItem(index, 1)} aria-label={`Move ${file.name} down`} className="p-1.5 rounded hover:bg-light-surface-container dark:hover:bg-dark-surface-container disabled:opacity-30"><ArrowDown className="w-3.5 h-3.5" /></button>
+                <button type="button" onClick={() => setMergeQueue((previous) => previous.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Remove ${file.name}`} className="p-1.5 rounded text-light-error dark:text-dark-error hover:bg-light-surface-container dark:hover:bg-dark-surface-container"><X className="w-3.5 h-3.5" /></button>
+              </li>
+            ))}
+          </ol>
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" onClick={() => setMergeQueue([])} className={ribbonToolBtnClass(false)}>Clear selection</button>
+            <button type="button" onClick={handleBuildMergedPreview} disabled={isExporting || mergeQueue.length === 0} className="inline-flex items-center gap-2 rounded-lg bg-light-primary dark:bg-dark-primary px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+              <GitMerge className="w-4 h-4" /> {isExporting ? 'Building preview…' : 'Build merged preview'}
+            </button>
+          </div>
+          <p className="text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">After preview loads, use Organize → Move Up / Move Down on each page thumbnail. Export PDF applies the new page order.</p>
+        </section>
+      )}
+
       {/* Live Scrollable 3-Pane PDF Editor */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 xl:gap-4 items-start">
         {/* Left Rail: Live Scrollable Page Thumbnails */}
         <aside
           aria-label="Page thumbnails"
-          className="xl:col-span-2 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-3 flex xl:flex-col gap-2.5 overflow-x-auto xl:overflow-y-auto xl:max-h-[640px]"
+          className="xl:col-span-2 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/80 dark:border-dark-outline-variant rounded-2xl p-3 flex xl:flex-col gap-2.5 overflow-x-auto xl:overflow-y-auto xl:max-h-[calc(100vh-330px)] xl:min-h-[520px] shadow-sm"
         >
           <div className="hidden xl:flex items-center justify-between pb-1.5 border-b border-light-outline-variant dark:border-dark-outline-variant shrink-0">
             <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tracking-wider">
@@ -1129,7 +1259,7 @@ export function PdfStudio({
         {/* Center: Live Scrollable Multi-Page PDF Canvas */}
         <section
           aria-label="Scrollable PDF canvas"
-          className="xl:col-span-7 bg-light-surface-container-low dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-4 sm:p-5 flex flex-col items-center gap-5 xl:max-h-[640px] xl:overflow-y-auto"
+          className="xl:col-span-8 bg-slate-100 dark:bg-[#0b0d14] border border-light-outline-variant/80 dark:border-dark-outline-variant rounded-2xl p-4 sm:p-6 flex flex-col items-center gap-5 xl:max-h-[calc(100vh-330px)] xl:min-h-[520px] xl:overflow-y-auto shadow-inner"
         >
           <div
             className="w-full flex flex-col items-center gap-5 transition-transform duration-150"
@@ -1296,12 +1426,25 @@ export function PdfStudio({
                       )}
 
                       {block.kind === 'image' && (
-                        <div className="rounded-lg border border-light-outline-variant bg-light-surface-container-low p-3 flex items-center gap-3">
-                          <ImageIcon className="w-5 h-5 text-light-primary shrink-0" />
-                          <span className="font-mono text-[11px] text-light-on-surface-variant">
+                        <figure className="max-w-full rounded-lg border border-light-outline-variant bg-light-surface-container-low p-2">
+                          {block.imageData ? (
+                            <img
+                              src={block.imageData}
+                              alt={block.text || 'Inserted document image'}
+                              className="block max-h-64 max-w-full object-contain rounded"
+                            />
+                          ) : (
+                            <div className="flex items-center gap-3 p-2">
+                              <ImageIcon className="w-5 h-5 text-light-primary shrink-0" />
+                              <span className="font-mono text-[11px] text-light-on-surface-variant">
+                                Image data unavailable — remove and insert the image again.
+                              </span>
+                            </div>
+                          )}
+                          <figcaption className="mt-1 truncate px-1 font-mono text-[10px] text-light-on-surface-variant">
                             {block.text}
-                          </span>
-                        </div>
+                          </figcaption>
+                        </figure>
                       )}
 
                       {block.kind === 'link' && (
@@ -1430,7 +1573,7 @@ export function PdfStudio({
         {/* Right Rail: Ultron-style Studio Inspector */}
         <aside
           aria-label="Document properties"
-          className="xl:col-span-3 ultron-glow-active bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-4 flex flex-col gap-4"
+          className="xl:col-span-2 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/80 dark:border-dark-outline-variant rounded-2xl p-3 sm:p-4 flex flex-col gap-4 xl:max-h-[calc(100vh-330px)] xl:overflow-y-auto shadow-sm"
         >
           <div className="flex flex-col gap-1">
             <span className="font-mono text-[11px] text-light-primary dark:text-dark-primary tracking-wider">
@@ -1600,7 +1743,7 @@ export function PdfStudio({
       </div>
 
       {/* Bottom Status Bar */}
-      <footer className="flex flex-wrap items-center justify-between gap-2 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-xl px-4 py-2 font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+      <footer className="flex flex-wrap items-center justify-between gap-2 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/80 dark:border-dark-outline-variant rounded-xl px-4 py-2.5 font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
         <span>
           Page {safeActiveIdx + 1} of {pages.length} · pdf-lib Browser Engine
         </span>
@@ -1655,82 +1798,6 @@ export function PdfStudio({
                 className="px-4 py-1.5 rounded-lg bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container text-xs font-medium cursor-pointer"
               >
                 Insert Signature
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Password Lock Modal */}
-      {passwordModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-sm rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant shadow-e2 p-5 flex flex-col gap-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-headline text-base font-semibold text-light-on-surface dark:text-dark-on-surface">
-                Password Lock
-              </h3>
-              <button
-                type="button"
-                onClick={() => setPasswordModalOpen(false)}
-                aria-label="Close dialog"
-                className="text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <p className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant leading-relaxed">
-              Configure a local password requirement flag for this document session.
-            </p>
-            <input
-              type="password"
-              value={passwordInput}
-              onChange={(e) => setPasswordInput(e.target.value)}
-              placeholder="Enter document password"
-              className="w-full rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-high px-3 py-2 text-sm text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:border-light-primary dark:focus:border-dark-primary"
-            />
-            <div className="flex items-center justify-end gap-2">
-              {protection.passwordEnabled && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setProtection((prev) => ({
-                      ...prev,
-                      passwordEnabled: false,
-                      passwordHint: '',
-                    }));
-                    setPasswordInput('');
-                    setStatusBadge('Edited · Password removed');
-                    setRibbonNote('Password lock disabled for this PDF');
-                    setPasswordModalOpen(false);
-                  }}
-                  className="mr-auto px-3 py-1.5 rounded-lg text-xs font-medium text-light-error dark:text-dark-error cursor-pointer"
-                >
-                  Remove lock
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setPasswordModalOpen(false)}
-                className="px-3 py-1.5 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant text-xs font-medium text-light-on-surface dark:text-dark-on-surface cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setProtection((prev) => ({
-                    ...prev,
-                    passwordEnabled: true,
-                    passwordHint: passwordInput ? 'Custom password set' : 'Session lock active',
-                  }));
-                  setStatusBadge('Protected · Password lock enabled');
-                  setStatusTone('primary');
-                  setRibbonNote('Password protection configured for this PDF');
-                  setPasswordModalOpen(false);
-                }}
-                className="px-4 py-1.5 rounded-lg bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary dark:text-dark-on-primary-container text-xs font-medium cursor-pointer"
-              >
-                Enable Lock
               </button>
             </div>
           </div>
