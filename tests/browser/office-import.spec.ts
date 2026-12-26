@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { Buffer } from 'node:buffer';
 
 function crc32(bytes: Buffer): number {
@@ -58,6 +58,16 @@ function storedZip(parts: Record<string, string>): Buffer {
   return Buffer.concat([...localParts, ...centralParts, end]);
 }
 
+async function openStudioFromSearch(page: Page, studio: 'Word Studio' | 'Presentation Studio' | 'PDF Studio') {
+  const search = page.getByRole('searchbox', { name: 'Search files and tools' });
+  await expect(search).toBeVisible();
+  await search.fill(studio);
+  const resultName = studio === 'PDF Studio'
+    ? 'PDF Studio — Active Document Editor'
+    : studio;
+  await page.getByRole('banner').getByRole('button', { name: resultName, exact: true }).click();
+}
+
 function docxFixture(): Buffer {
   return storedZip({
     '[Content_Types].xml': '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/></Types>',
@@ -78,7 +88,7 @@ function pptxFixture(): Buffer {
 
 test('imports a real OOXML DOCX package into Word Studio', async ({ page }) => {
   await page.goto('/');
-  await page.getByText('Word Studio', { exact: true }).first().click();
+  await openStudioFromSearch(page, 'Word Studio');
   await expect(page.getByRole('heading', { name: 'Word Studio' })).toBeVisible();
 
   await page.locator('input[type="file"][accept*=".docx"]').setInputFiles({
@@ -94,7 +104,7 @@ test('imports a real OOXML DOCX package into Word Studio', async ({ page }) => {
 
 test('imports a real OOXML PPTX package into Presentation Studio', async ({ page }) => {
   await page.goto('/');
-  await page.getByText('Presentation Studio', { exact: true }).first().click();
+  await openStudioFromSearch(page, 'Presentation Studio');
   await expect(page.getByRole('heading', { name: 'Presentation Studio' })).toBeVisible();
 
   await page.locator('input[type="file"][accept*=".pptx"]').setInputFiles({
@@ -110,7 +120,7 @@ test('imports a real OOXML PPTX package into Presentation Studio', async ({ page
 
 test('keeps PDF password protection unavailable instead of presenting a fake lock', async ({ page }) => {
   await page.goto('/');
-  await page.getByText('PDF Studio', { exact: true }).first().click();
+  await openStudioFromSearch(page, 'PDF Studio');
   await expect(page.getByRole('heading', { name: 'PDF Studio' })).toBeVisible();
 
   const passwordControl = page.getByRole('button', { name: 'Password protection unavailable' });
