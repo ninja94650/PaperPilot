@@ -59,13 +59,12 @@ function storedZip(parts: Record<string, string>): Buffer {
 }
 
 async function openStudioFromSearch(page: Page, studio: 'Word Studio' | 'Presentation Studio' | 'PDF Studio') {
-  const search = page.getByRole('searchbox', { name: 'Search files and tools' });
-  await expect(search).toBeVisible();
-  await search.fill(studio);
-  const resultName = studio === 'PDF Studio'
-    ? 'PDF Studio — Active Document Editor'
-    : studio;
-  await page.getByRole('banner').getByRole('button', { name: resultName, exact: true }).click();
+  // Use the actual, accessible primary navigation. The application sidebar
+  // exposes studio routes directly; it does not render the global-search
+  // searchbox assumed by the previous helper.
+  const sidebar = page.getByLabel('Primary navigation');
+  await expect(sidebar).toBeVisible();
+  await sidebar.getByRole('button', { name: studio, exact: true }).click();
 }
 
 function docxFixture(): Buffer {
