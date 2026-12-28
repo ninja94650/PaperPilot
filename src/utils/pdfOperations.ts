@@ -59,9 +59,12 @@ export async function mergePdfs(
   if (normalized.length === 0) {
     throw new Error('Select at least one PDF file to prepare a merged preview.');
   }
-  const invalidFile = normalized.find(
-    (item) => item.file.type !== 'application/pdf' && !item.file.name.toLowerCase().endsWith('.pdf'),
-  );
+  const invalidFile = normalized.find(({ file }) => {
+    const hasPdfExtension = /\.pdf$/i.test(file.name);
+    const declaredType = file.type.trim().toLowerCase();
+    const hasCompatibleMime = !declaredType || declaredType === 'application/pdf';
+    return !hasPdfExtension || !hasCompatibleMime;
+  });
   if (invalidFile) {
     throw new Error(`"${invalidFile.file.name}" is not a PDF file. Remove it and try again.`);
   }
