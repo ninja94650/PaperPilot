@@ -39,8 +39,8 @@ test('merge rejects mixed selections containing a non-PDF instead of silently sk
   const source = await fixture('valid.pdf', 1);
   const invalid = new File(['not a PDF'], 'notes.txt', { type: 'text/plain' });
   await assert.rejects(mergePdfs([source, invalid]), /notes\.txt.*not a PDF/);
-  await assert.rejects(mergePdfs([new File(['not a PDF'], 'renamed.pdf', { type: 'text/plain' })]), /renamed\\.pdf.*not a PDF/);
-  await assert.rejects(mergePdfs([new File(['not a PDF'], 'notes.txt', { type: 'application/pdf' })]), /notes\\.txt.*not a PDF/);
+  await assert.rejects(mergePdfs([new File(['not a PDF'], 'renamed.pdf', { type: 'text/plain' })]), /renamed\.pdf.*not a PDF/);
+  await assert.rejects(mergePdfs([new File(['not a PDF'], 'notes.txt', { type: 'application/pdf' })]), /notes\.txt.*not a PDF/);
   await assert.rejects(mergePdfs([]), /Select at least one PDF/);
 });
 
