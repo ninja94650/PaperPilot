@@ -58,11 +58,11 @@ function storedZip(parts: Record<string, string>): Buffer {
   return Buffer.concat([...localParts, ...centralParts, end]);
 }
 
-async function openStudioFromSearch(page: Page, studio: 'Word Studio' | 'Presentation Studio' | 'PDF Studio') {
-  // Use the actual, accessible primary navigation. The application sidebar
-  // exposes studio routes directly; it does not render the global-search
-  // searchbox assumed by the previous helper.
-  const sidebar = page.getByLabel('Primary navigation');
+async function openStudioFromSidebar(page: Page, studio: 'Word Studio' | 'Presentation Studio' | 'PDF Studio') {
+  // <aside aria-label="Primary navigation"> exposes the implicit
+  // complementary landmark. Target that landmark by role and accessible
+  // name rather than using a form-label locator for a non-form element.
+  const sidebar = page.getByRole('complementary', { name: 'Primary navigation' });
   await expect(sidebar).toBeVisible();
   await sidebar.getByRole('button', { name: studio, exact: true }).click();
 }
@@ -87,7 +87,7 @@ function pptxFixture(): Buffer {
 
 test('imports a real OOXML DOCX package into Word Studio', async ({ page }) => {
   await page.goto('/');
-  await openStudioFromSearch(page, 'Word Studio');
+  await openStudioFromSidebar(page, 'Word Studio');
   await expect(page.getByRole('heading', { name: 'Word Studio' })).toBeVisible();
 
   await page.locator('input[type="file"][accept*=".docx"]').setInputFiles({
@@ -103,7 +103,7 @@ test('imports a real OOXML DOCX package into Word Studio', async ({ page }) => {
 
 test('imports a real OOXML PPTX package into Presentation Studio', async ({ page }) => {
   await page.goto('/');
-  await openStudioFromSearch(page, 'Presentation Studio');
+  await openStudioFromSidebar(page, 'Presentation Studio');
   await expect(page.getByRole('heading', { name: 'Presentation Studio' })).toBeVisible();
 
   await page.locator('input[type="file"][accept*=".pptx"]').setInputFiles({
@@ -119,7 +119,7 @@ test('imports a real OOXML PPTX package into Presentation Studio', async ({ page
 
 test('keeps PDF password protection unavailable instead of presenting a fake lock', async ({ page }) => {
   await page.goto('/');
-  await openStudioFromSearch(page, 'PDF Studio');
+  await openStudioFromSidebar(page, 'PDF Studio');
   await expect(page.getByRole('heading', { name: 'PDF Studio' })).toBeVisible();
 
   const passwordControl = page.getByRole('button', { name: 'Password protection unavailable' });
