@@ -59,12 +59,12 @@ function storedZip(parts: Record<string, string>): Buffer {
 }
 
 async function openStudioFromSidebar(page: Page, studio: 'Word Studio' | 'Presentation Studio' | 'PDF Studio') {
-  // <aside aria-label="Primary navigation"> exposes the implicit
-  // complementary landmark. Target that landmark by role and accessible
-  // name rather than using a form-label locator for a non-form element.
-  const sidebar = page.getByRole('complementary', { name: 'Primary navigation' });
-  await expect(sidebar).toBeVisible();
-  await sidebar.getByRole('button', { name: studio, exact: true }).click();
+  // Use the same accessible button a keyboard or screen-reader user activates.
+  // Avoid depending on the browser's implicit landmark mapping for <aside>,
+  // which has varied across the CI browser accessibility snapshots.
+  const studioButton = page.getByRole('button', { name: studio, exact: true }).first();
+  await expect(studioButton).toBeVisible();
+  await studioButton.click();
 }
 
 function docxFixture(): Buffer {
