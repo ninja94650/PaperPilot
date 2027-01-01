@@ -143,6 +143,9 @@ test('deletion cannot remove every page and rotation accepts only right-angle in
   const file = await fixture('retain-page.pdf', 2);
   await assert.rejects(deletePagesFromPdf(file, [0, 1]), /retain at least one page/);
   await assert.rejects(rotatePagesInPdf(file, [0], 45), /multiple of 90 degrees/);
+  const negativeRotation = await rotatePagesInPdf(file, [0], -450);
+  const negativeRotationPdf = await PDFDocument.load(negativeRotation.bytes);
+  assert.equal(negativeRotationPdf.getPage(0).getRotation().angle, 270);
   const result = await deletePagesFromPdf(file, [0]);
   const output = await PDFDocument.load(result.bytes);
   assert.equal(output.getPageCount(), 1);
