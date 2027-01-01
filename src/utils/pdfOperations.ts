@@ -79,7 +79,7 @@ export async function mergePdfs(
     const copied = await merged.copyPages(source, indices);
     copied.forEach((page) => {
       if (item.rotation) {
-        page.setRotation(degrees((page.getRotation().angle + item.rotation) % 360));
+        page.setRotation(degrees(((page.getRotation().angle + item.rotation) % 360 + 360) % 360));
       }
       merged.addPage(page);
     });
@@ -165,7 +165,7 @@ export async function rotatePagesInPdf(file: File, pageIndices: number[], angle 
   const copied = await output.copyPages(source, source.getPageIndices());
   copied.forEach((page, index) => {
     if (selected.has(index)) {
-      page.setRotation(degrees((page.getRotation().angle + angle + 360) % 360));
+      page.setRotation(degrees(((page.getRotation().angle + angle) % 360 + 360) % 360));
     }
     output.addPage(page);
   });
