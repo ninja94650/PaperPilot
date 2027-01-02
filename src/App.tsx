@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { AdminPortal } from './components/AdminPortal';
 import { DashboardBento } from './components/DashboardBento';
-import { PdfStudio } from './components/PdfStudio';
-import { SecondaryViews } from './components/SecondaryViews';
+const PdfStudio = lazy(() => import('./components/PdfStudio').then((module) => ({ default: module.PdfStudio })));
+const SecondaryViews = lazy(() => import('./components/SecondaryViews').then((module) => ({ default: module.SecondaryViews })));
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import {
@@ -381,6 +381,27 @@ export default function App() {
     setActiveRoute('pdf-studio');
   };
 
+  const handleSendSlidesToPdfStudio = (slides: { title: string; body: string }[]) => {
+    const timestamp = Date.now();
+    const nextPages: PdfPageItem[] = slides.map((slide, index) => ({
+      id: 'presentation-page-' + timestamp + '-' + index,
+      title: slide.title.trim() || 'Slide ' + (index + 1),
+      rot: 0, watermark: false, drawings: [],
+      blocks: [
+        { id: 'presentation-heading-' + timestamp + '-' + index, kind: 'heading' as const, text: slide.title.trim() || 'Slide ' + (index + 1) },
+        ...slide.body.split('\n').filter((line) => line.trim()).map((line, lineIndex) => ({
+          id: 'presentation-line-' + timestamp + '-' + index + '-' + lineIndex,
+          kind: 'paragraph' as const, text: line.trim(),
+        })),
+      ],
+    }));
+    setDocumentName('PaperPilot_Presentation.pdf');
+    setDocumentSize('Draft');
+    setPages(nextPages);
+    handleRecordRevision('Transferred ' + nextPages.length + ' presentation slide(s) to PDF Studio', nextPages.length, 'presentation-to-pdf');
+    setActiveRoute('pdf-studio');
+  };
+
   const handleClearLocalWorkspace = async () => {
     await clearAutosaveSession();
     setDocumentName(INITIAL_DOCUMENT_NAME);
@@ -429,6 +450,7 @@ export default function App() {
               isSyncing={isSyncing}
             />
           ) : activeRoute === 'pdf-studio' ? (
+            <Suspense fallback={<div className="flex-1 grid place-items-center text-sm text-slate-500">Loading PDF Studio…</div>}>
             <PdfStudio
               documentName={documentName}
               documentSize={documentSize}
@@ -447,9 +469,11 @@ export default function App() {
                 handleClearLocalWorkspace();
               }}
             />
+            </Suspense>
           ) : activeRoute === 'admin' ? (
             <AdminPortal onDocumentsChanged={refreshBackendState} />
           ) : (
+            <Suspense fallback={<div className="flex-1 grid place-items-center text-sm text-slate-500">Loading Studio…</div>}>
             <SecondaryViews
               route={activeRoute}
               documentName={documentName}
@@ -464,9 +488,11 @@ export default function App() {
               onOpenDocumentInStudio={handleOpenDocumentInStudio}
               onDeleteDocument={handleDeleteDocument}
               onSendDraftToPdfStudio={handleSendDraftToPdfStudio}
+              onSendSlidesToPdfStudio={handleSendSlidesToPdfStudio}
               onLogJob={(tool, label, count) => handleRecordRevision(label, count, tool)}
               onClearLocalWorkspace={handleClearLocalWorkspace}
             />
+            </Suspense>
           )}
         </main>
       </div>
